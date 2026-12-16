@@ -1,0 +1,3436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Nested Bloom 3D</title>
+  <meta name="description" content="An interactive 3D nested flower bouquet experience with procedural Three.js blooms, 3D love letters tucked inside each bouquet, smooth camera transitions, and synthesized audio." />
+  <meta property="og:title" content="Nested Bloom 3D" />
+  <meta property="og:description" content="An interactive 3D nested flower bouquet experience with procedural Three.js blooms, 3D love letters tucked inside each bouquet, smooth camera transitions, and synthesized audio." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Dancing+Script:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #130a13;
+      --ink-light: #f9f1ef;
+      --ink-muted: rgba(249, 241, 239, 0.68);
+      --rose-gold: #e6b8ab;
+      --gold-foil: #e4c06d;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--ink-light);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 40%, #2a1529 0%, #160b16 58%, #0c060d 100%);
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Loading Overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 45%, #2b1427 0%, #120812 75%);
+      transition: opacity 0.7s var(--ease-out-expo), visibility 0.7s;
+    }
+
+    #loading-overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-flower {
+      width: 48px;
+      height: 48px;
+      animation: spinSlow 4s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: #f9ecea;
+    }
+
+    .loader-sub {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+
+    /* Minimal Top Title (No Screen Buttons) */
+    .top-bar {
+      position: fixed;
+      top: calc(16px + var(--safe-top));
+      left: 0;
+      right: 0;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 clamp(18px, 3.5vw, 38px);
+      pointer-events: none;
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fdf6f4;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.48);
+    }
+
+    .stage-meta {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: rgba(253, 246, 244, 0.72);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .orbit-hint {
+      position: fixed;
+      bottom: calc(20px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      font-size: 0.8rem;
+      color: rgba(249, 241, 239, 0.56);
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.6s ease;
+    }
+
+    .orbit-hint.is-faded {
+      opacity: 0;
+    }
+
+    /* 3D-Anchored "Tap to open prize" Callout Attached to the 3D Envelope */
+    #envelope-callout {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 14;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -100%);
+      padding: 7px 14px;
+      border-radius: 6px;
+      background: rgba(22, 10, 22, 0.84);
+      border: 1px solid rgba(228, 192, 109, 0.55);
+      color: #fbead4;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 0.96rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.35s ease, transform 0.16s ease;
+    }
+
+    #envelope-callout::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 10px;
+      height: 10px;
+      background: rgba(22, 10, 22, 0.88);
+      border-right: 1px solid rgba(228, 192, 109, 0.55);
+      border-bottom: 1px solid rgba(228, 192, 109, 0.55);
+    }
+
+    #envelope-callout.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Zoomed Photo Showcase Modal (Opens smoothly when tapping any orbiting Polaroid) */
+    #photo-zoom-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(18px + var(--safe-top)) 16px calc(18px + var(--safe-bottom));
+      background: rgba(9, 4, 10, 0.62);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.38s var(--ease-out-expo), visibility 0.38s;
+    }
+
+    #photo-zoom-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .zoom-polaroid-card {
+      position: relative;
+      width: min(360px, 88vw);
+      padding: 16px 16px 20px;
+      border-radius: 8px;
+      background: linear-gradient(170deg, #fcf6eb 0%, #efe1c9 100%);
+      border: 1px solid rgba(212, 168, 92, 0.65);
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 6px rgba(255, 250, 240, 0.65),
+        inset 0 0 0 8px rgba(212, 168, 92, 0.35);
+      transform: scale(0.42) translateY(28px);
+      opacity: 0;
+      transition: transform 0.52s var(--ease-out-expo), opacity 0.36s ease;
+    }
+
+    #photo-zoom-backdrop.is-open .zoom-polaroid-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .zoom-polaroid-card.is-switching {
+      transform: scale(0.94) rotateY(14deg);
+      opacity: 0.72;
+    }
+
+    .zoom-photo-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1.02;
+      border-radius: 3px;
+      overflow: hidden;
+      background: #1b0b18;
+      border: 1px solid rgba(168, 128, 72, 0.35);
+    }
+
+    #zoom-photo-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .zoom-photo-footer {
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .zoom-photo-caption {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.22rem, 2.8vw, 1.44rem);
+      font-style: italic;
+      font-weight: 600;
+      color: #3a2220;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .zoom-polaroid-btn {
+      appearance: none;
+      border: 1px solid rgba(228, 192, 109, 0.75);
+      border-radius: 999px;
+      padding: 10px 26px;
+      min-height: 40px;
+      background: linear-gradient(135deg, #4b1534 0%, #24091b 100%);
+      color: #fbead4;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(34, 8, 22, 0.32);
+      transition: transform 0.16s var(--ease-out-expo), box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .zoom-polaroid-btn:hover {
+      transform: translateY(-1px);
+      border-color: #f4d68c;
+      box-shadow: 0 14px 28px rgba(34, 8, 22, 0.42);
+    }
+
+    .zoom-polaroid-btn:active {
+      transform: scale(0.96);
+    }
+
+    .zoom-polaroid-btn:focus-visible {
+      outline: 2px solid var(--gold-foil);
+      outline-offset: 2px;
+    }
+
+    /* Opened 3D Love Letter Modal Stage (Centered with 3D Perspective Unfold) */
+    #letter-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+      background: rgba(9, 4, 10, 0.48);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      perspective: 1200px;
+      transition: opacity 0.45s var(--ease-out-expo), visibility 0.45s;
+    }
+
+    #letter-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #card-mount {
+      width: min(440px, 92vw);
+      display: flex;
+      justify-content: center;
+      transform-style: preserve-3d;
+    }
+
+    .message-card {
+      position: relative;
+      width: 100%;
+      opacity: 0;
+      transform: translateY(34px) rotateX(18deg) scale(0.86);
+      transform-origin: center bottom;
+      transition: opacity 0.65s var(--ease-out-expo), transform 0.8s var(--ease-out-expo);
+      user-select: text;
+    }
+
+    .message-card.is-visible {
+      opacity: 1;
+      transform: translateY(0) rotateX(0deg) scale(1);
+    }
+
+    .letter-close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 6;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      opacity: 0.56;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.18s var(--ease-out-expo);
+    }
+
+    .letter-close-btn:hover {
+      opacity: 0.95;
+      transform: scale(1.06);
+    }
+
+    .letter-close-btn:focus-visible,
+    .letter-action-btn:focus-visible {
+      outline: 2px solid var(--gold-foil);
+      outline-offset: 2px;
+    }
+
+    .letter-footer {
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .letter-action-btn {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 26px;
+      min-height: 44px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-out-expo), box-shadow 0.2s, filter 0.2s;
+    }
+
+    .letter-action-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.04);
+    }
+
+    .letter-action-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ---------------- CARD 1: Vintage Deckle-Edge Cream Paper Tag ---------------- */
+    .card-vintage {
+      padding: 46px 30px 32px;
+      color: #2b1d18;
+      filter: drop-shadow(0 22px 44px rgba(5, 2, 7, 0.65));
+    }
+
+    .card-vintage-paper {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 252, 245, 0.94), transparent 65%),
+        radial-gradient(circle at 85% 85%, rgba(226, 206, 174, 0.58), transparent 60%),
+        linear-gradient(155deg, #f8f0df 0%, #f1e3ca 52%, #e9d7b9 100%);
+      clip-path: polygon(
+        1% 2%, 8% 0.8%, 16% 1.8%, 24% 0.6%, 34% 1.6%, 43% 0.5%, 52% 1.7%, 61% 0.7%, 71% 1.6%, 80% 0.6%, 90% 1.7%, 98.5% 0.9%,
+        99.4% 9%, 98.2% 19%, 99.6% 29%, 98.4% 40%, 99.5% 51%, 98.3% 62%, 99.4% 73%, 98.2% 84%, 99.3% 93%, 98.4% 99%,
+        90% 98.4%, 81% 99.5%, 71% 98.3%, 60% 99.4%, 49% 98.2%, 38% 99.5%, 27% 98.4%, 17% 99.3%, 8% 98.2%, 1.2% 99.2%,
+        0.5% 90%, 1.6% 80%, 0.4% 69%, 1.5% 58%, 0.5% 47%, 1.7% 36%, 0.6% 25%, 1.6% 14%
+      );
+      box-shadow: inset 0 0 28px rgba(128, 92, 54, 0.18);
+    }
+
+    .card-vintage-border {
+      position: absolute;
+      inset: 14px;
+      border: 1px solid rgba(135, 97, 59, 0.28);
+      pointer-events: none;
+    }
+
+    .vintage-thread-wrap {
+      position: absolute;
+      top: -34px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 68px;
+      height: 54px;
+      pointer-events: none;
+    }
+
+    .vintage-corner {
+      position: absolute;
+      width: 58px;
+      height: 58px;
+      pointer-events: none;
+      opacity: 0.88;
+    }
+
+    .vintage-corner.tl { top: 14px; left: 14px; }
+    .vintage-corner.br { bottom: 14px; right: 14px; transform: rotate(180deg); }
+
+    .card-vintage-kicker {
+      text-align: center;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #845f3e;
+      margin-bottom: 12px;
+    }
+
+    .card-vintage-text {
+      font-family: 'Dancing Script', cursive;
+      font-size: clamp(1.25rem, 2.2vw, 1.48rem);
+      font-weight: 600;
+      line-height: 1.52;
+      color: #2c1d18;
+      text-align: center;
+      word-wrap: break-word;
+    }
+
+    .card-vintage .letter-action-btn {
+      color: #fdf8ef;
+      background: linear-gradient(135deg, #7c4d3a 0%, #5b3324 100%);
+      box-shadow: 0 8px 18px rgba(74, 42, 28, 0.28);
+    }
+
+    .card-vintage .letter-close-btn {
+      top: 18px;
+      right: 18px;
+      color: #6b4c35;
+    }
+
+    /* ---------------- CARD 2: Frosted Glass & Rose-Gold Keepsake ---------------- */
+    .card-glass {
+      position: relative;
+      padding: 34px 28px 28px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(44, 22, 42, 0.86) 0%, rgba(26, 12, 28, 0.92) 100%);
+      border: 1.5px solid rgba(235, 184, 168, 0.62);
+      box-shadow:
+        0 26px 52px rgba(5, 2, 10, 0.64),
+        0 0 30px rgba(232, 168, 152, 0.2),
+        inset 0 1px 0 rgba(255, 232, 225, 0.35);
+      color: #fbf4f2;
+      overflow: hidden;
+    }
+
+    body.gpu-accelerated .card-glass {
+      backdrop-filter: blur(18px) saturate(1.2);
+      -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    }
+
+    .card-glass::before {
+      content: '';
+      position: absolute;
+      inset: 7px;
+      border-radius: 12px;
+      border: 1px solid rgba(242, 198, 182, 0.24);
+      pointer-events: none;
+    }
+
+    .glass-shimmer-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .shimmer-mote {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffe4da 0%, rgba(232, 178, 164, 0) 75%);
+      animation: floatShimmer 4.5s ease-in-out infinite;
+    }
+
+    .shimmer-mote:nth-child(1) { top: 14%; left: 12%; animation-delay: 0s; }
+    .shimmer-mote:nth-child(2) { top: 22%; right: 14%; width: 5px; height: 5px; animation-delay: 1.1s; }
+    .shimmer-mote:nth-child(3) { bottom: 18%; left: 18%; animation-delay: 2.2s; }
+    .shimmer-mote:nth-child(4) { bottom: 26%; right: 16%; width: 5px; height: 5px; animation-delay: 0.7s; }
+    .shimmer-mote:nth-child(5) { top: 52%; left: 7%; animation-delay: 1.7s; }
+    .shimmer-mote:nth-child(6) { top: 48%; right: 8%; animation-delay: 2.9s; }
+
+    @keyframes floatShimmer {
+      0%, 100% { transform: translateY(0) scale(0.8); opacity: 0.35; }
+      50% { transform: translateY(-9px) scale(1.35); opacity: 0.95; }
+    }
+
+    .card-glass-kicker {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #efb8a8;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .card-glass-text {
+      position: relative;
+      z-index: 2;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.14rem, 2vw, 1.32rem);
+      font-weight: 500;
+      line-height: 1.62;
+      letter-spacing: 0.01em;
+      color: #fcf5f3;
+      text-align: center;
+    }
+
+    .card-glass .letter-action-btn {
+      position: relative;
+      z-index: 2;
+      color: #24101d;
+      background: linear-gradient(135deg, #fbe2dc 0%, #e7b5a6 55%, #e4c06d 100%);
+      box-shadow: 0 8px 22px rgba(231, 181, 166, 0.28);
+    }
+
+    .card-glass .letter-close-btn {
+      color: #f3c8bb;
+    }
+
+    /* ---------------- CARD 3: Royal Burgundy Velvet & Gold Filigree Letter ---------------- */
+    .card-royal {
+      position: relative;
+      padding: 46px 26px 26px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 28% 18%, rgba(122, 22, 48, 0.68) 0%, transparent 58%),
+        radial-gradient(circle at 80% 88%, rgba(88, 12, 32, 0.58) 0%, transparent 52%),
+        linear-gradient(160deg, #4b0d1f 0%, #340714 54%, #21030b 100%);
+      border: 1.5px solid rgba(228, 192, 109, 0.75);
+      box-shadow:
+        0 28px 60px rgba(5, 1, 4, 0.78),
+        0 0 38px rgba(176, 36, 68, 0.26),
+        inset 0 0 42px rgba(16, 2, 6, 0.55);
+      color: #faeedc;
+      margin-top: 22px;
+    }
+
+    .card-royal-filigree-frame {
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(228, 192, 109, 0.36);
+      border-radius: 9px;
+      pointer-events: none;
+    }
+
+    .royal-corner-svg {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+    }
+    .royal-corner-svg.tl { top: 10px; left: 10px; }
+    .royal-corner-svg.tr { top: 10px; right: 10px; transform: scaleX(-1); }
+    .royal-corner-svg.bl { bottom: 10px; left: 10px; transform: scaleY(-1); }
+    .royal-corner-svg.br { bottom: 10px; right: 10px; transform: scale(-1); }
+
+    .wax-seal {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.6) rotate(-18deg);
+      width: 58px;
+      height: 58px;
+      z-index: 4;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.52));
+      transition: transform 0.9s var(--ease-out-expo) 0.2s;
+    }
+
+    .message-card.is-visible .wax-seal {
+      transform: translateX(-50%) scale(1) rotate(0deg);
+    }
+
+    .card-royal-kicker {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #e4c06d;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .card-royal-scroll {
+      max-height: min(50dvh, 360px);
+      overflow-y: auto;
+      padding-right: 6px;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+
+    .card-royal-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .card-royal-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+    }
+
+    .card-royal-scroll::-webkit-scrollbar-thumb {
+      background: rgba(228, 192, 109, 0.45);
+      border-radius: 4px;
+    }
+
+    .card-royal-text {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.04rem, 1.8vw, 1.2rem);
+      font-weight: 500;
+      line-height: 1.62;
+      color: #fbf0e0;
+      text-align: center;
+    }
+
+    .card-royal .letter-action-btn {
+      color: #29060f;
+      background: linear-gradient(135deg, #f6dfa0 0%, #e4c06d 55%, #cfa044 100%);
+      box-shadow: 0 8px 22px rgba(228, 192, 109, 0.28);
+    }
+
+    .card-royal .letter-close-btn {
+      top: 16px;
+      right: 16px;
+      color: #e4c06d;
+    }
+
+    @media (max-width: 640px) {
+      .card-vintage {
+        padding: 40px 22px 26px;
+      }
+      .card-glass {
+        padding: 28px 20px 24px;
+      }
+      .card-royal {
+        padding: 40px 18px 22px;
+      }
+      .card-royal-scroll {
+        max-height: min(44dvh, 290px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .loader-flower,
+      .shimmer-mote {
+        animation: none !important;
+      }
+      .message-card,
+      #letter-backdrop {
+        transition-duration: 0.12s !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Interactive 3D flower bouquet scene"></div>
+
+  <div id="loading-overlay">
+    <svg class="loader-flower" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <g stroke="#e6b8ab" stroke-width="1.6" stroke-linecap="round">
+        <path d="M32 8 C37 18, 37 26, 32 32 C27 26, 27 18, 32 8 Z" fill="rgba(230,184,171,0.18)" />
+        <path d="M32 56 C37 46, 37 38, 32 32 C27 38, 27 46, 32 56 Z" fill="rgba(230,184,171,0.18)" />
+        <path d="M8 32 C18 27, 26 27, 32 32 C26 37, 18 37, 8 32 Z" fill="rgba(230,184,171,0.18)" />
+        <path d="M56 32 C46 27, 38 27, 32 32 C38 37, 46 37, 56 32 Z" fill="rgba(230,184,171,0.18)" />
+        <path d="M15 15 C24 19, 28 24, 32 32 C24 28, 19 24, 15 15 Z" fill="rgba(228,192,109,0.18)" />
+        <path d="M49 49 C40 45, 36 40, 32 32 C40 36, 45 40, 49 49 Z" fill="rgba(228,192,109,0.18)" />
+        <path d="M49 15 C45 24, 40 28, 32 32 C36 24, 40 19, 49 15 Z" fill="rgba(228,192,109,0.18)" />
+        <path d="M15 49 C19 40, 24 36, 32 32 C28 40, 24 45, 15 49 Z" fill="rgba(228,192,109,0.18)" />
+      </g>
+      <circle cx="32" cy="32" r="4" fill="#e4c06d" />
+    </svg>
+    <div class="loader-title">Nested Bloom</div>
+    <div class="loader-sub" id="loader-status">Preparing 3D botanical studio…</div>
+  </div>
+
+  <header class="top-bar">
+    <div class="brand-mark">
+      <span class="brand-title">Nested Bloom · For Sayali</span>
+      <span class="stage-meta" id="stage-indicator">Bouquet 1 / 3 · Pastel Tulips</span>
+    </div>
+  </header>
+
+  <div id="envelope-callout" role="button" tabindex="0" aria-label="Tap on love letter to open prize">Tap to open prize</div>
+
+  <div id="photo-zoom-backdrop" aria-live="polite" aria-hidden="true">
+    <div class="zoom-polaroid-card" id="zoom-polaroid-card">
+      <div class="zoom-photo-frame">
+        <canvas id="zoom-photo-canvas" width="680" height="694"></canvas>
+      </div>
+      <div class="zoom-photo-footer">
+        <div class="zoom-photo-caption" id="zoom-photo-caption">For Sayali ✨</div>
+        <button type="button" class="zoom-polaroid-btn" id="zoom-photo-btn">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="orbit-hint" id="orbit-hint">Drag to orbit · Tap any floating photo or the letter inside</div>
+
+  <div id="letter-backdrop" aria-live="polite" aria-hidden="true">
+    <div id="card-mount"></div>
+  </div>
+
+  <script type="module">
+    // =========================================================================
+    // EDITABLE BOUQUET MESSAGES
+    // =========================================================================
+    const BOUQUET_MESSAGES = [
+      "This card is for someone who is truly special and wonderful in every form of life, from every perspective, and from every day to every night.",
+      "Of course you know who it is… aww, you don't? Let me tell you—it's someone who is smiling right now while looking at this screen, and of course, that someone is you, Miss Sayali.",
+      "This is a lovely bouquet for you. We've been in a relationship for 2–3 months now, and I felt like I hadn't done anything special for you yet—so something was waiting for you. Umm, don't know who's waiting? Try to guess… yeah, it's your boyfriend, waiting for your reply. This is a little gift from me. Hopefully you like it—and even if you don't, just say 'I like it'! Did you notice three words missing in this gift? So here they are: I love you."
+    ];
+
+    const STAGE_LABELS = [
+      "Bouquet 1 / 3 · Pastel Tulips",
+      "Bouquet 2 / 3 · Peonies & Lavender",
+      "Bouquet 3 / 3 · Crimson & Blush Roses"
+    ];
+
+    // All 5 photos floating together beside the bouquet for Sayali
+    const PRESENT_PHOTOS = [
+      { src: "/assets/aistudio/Snapchat-246499060_4ca2ac64.jpg", caption: "For Sayali ✨", rotation: 90 },
+      { src: "/assets/aistudio/1796561507915_ac7856d2.png", caption: "With Your Bouquet 🌸", rotation: 0 },
+      { src: "/assets/aistudio/Snapchat-996367488_d9801568.jpg", caption: "My Favorite Smile ❤️", rotation: 270 },
+      { src: "/assets/aistudio/IMG_20261208_122132_973440d7.png", caption: "Waiting For You 🌷", rotation: 0 },
+      { src: "/assets/aistudio/Screenshot_2026-12-11-17-27-33-350_com.snapchat.android_9a307c8a.jpg", caption: "Always Yours 💐", rotation: 0 }
+    ];
+
+    // =========================================================================
+    // HARDWARE & MOTION DETECTION
+    // =========================================================================
+    const isSoftwareGl = (() => {
+      try {
+        const probe = document.createElement('canvas');
+        const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+        if (!gl) return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) || '');
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
+    })();
+
+    if (!isSoftwareGl) {
+      document.body.classList.add('gpu-accelerated');
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // =========================================================================
+    // WEB AUDIO API PROCEDURAL SYNTHESIZER (CHIME + WHOOSH + LETTER UNFOLD)
+    // =========================================================================
+    class BotanicalAudio {
+      constructor() {
+        this.ctx = null;
+        this.noiseBuffer = null;
+      }
+
+      ensureContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!this.ctx) {
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        if (!this.noiseBuffer && this.ctx) {
+          const sr = this.ctx.sampleRate;
+          const length = Math.floor(sr * 2.0);
+          this.noiseBuffer = this.ctx.createBuffer(1, length, sr);
+          const data = this.noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99765 * b0 + white * 0.099046;
+            b1 = 0.96300 * b1 + white * 0.2965164;
+            b2 = 0.57000 * b2 + white * 1.0526913;
+            data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+          }
+        }
+        return this.ctx;
+      }
+
+      playLetterOpen() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Soft paper rustle
+        if (this.noiseBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.setValueAtTime(1.8, now);
+          filter.frequency.setValueAtTime(750, now);
+          filter.frequency.exponentialRampToValueAtTime(1850, now + 0.28);
+
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.06, now + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+          src.connect(filter);
+          filter.connect(g);
+          g.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + 0.36);
+        }
+
+        // Delicate two-note warm bell
+        [659.25, 987.77].forEach((freq, i) => {
+          const start = now + i * 0.07;
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.linearRampToValueAtTime(0.055, start + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + 0.85);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.9);
+        });
+      }
+
+      playReveal(stageIndex) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (this.noiseBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.setValueAtTime(1.6, now);
+          filter.frequency.setValueAtTime(240, now);
+          filter.frequency.exponentialRampToValueAtTime(1250, now + 0.55);
+          filter.frequency.exponentialRampToValueAtTime(340, now + 1.75);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + 1.85);
+        }
+
+        const chords = [
+          [523.25, 659.25, 783.99, 987.77, 1174.66],
+          [587.33, 739.99, 880.00, 1108.73, 1318.51, 1479.98],
+          [440.00, 554.37, 659.25, 880.00]
+        ];
+        const notes = chords[stageIndex % chords.length];
+
+        notes.forEach((freq, idx) => {
+          const start = now + 0.14 + idx * 0.085;
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, start);
+          osc2.frequency.setValueAtTime(freq * 2, start);
+
+          const g1 = ctx.createGain();
+          const g2 = ctx.createGain();
+          g1.gain.setValueAtTime(0.0001, start);
+          g1.gain.linearRampToValueAtTime(0.065, start + 0.025);
+          g1.gain.exponentialRampToValueAtTime(0.0001, start + 1.85);
+
+          g2.gain.setValueAtTime(0.0001, start);
+          g2.gain.linearRampToValueAtTime(0.018, start + 0.02);
+          g2.gain.exponentialRampToValueAtTime(0.0001, start + 0.95);
+
+          osc1.connect(g1);
+          osc2.connect(g2);
+          g1.connect(ctx.destination);
+          g2.connect(ctx.destination);
+
+          osc1.start(start);
+          osc2.start(start);
+          osc1.stop(start + 1.9);
+          osc2.stop(start + 1.0);
+        });
+      }
+    }
+
+    const audio = new BotanicalAudio();
+
+    // =========================================================================
+    // LETTER CARD RENDERING (BUTTON LIVES ONLY ON THE OPENED LETTER)
+    // =========================================================================
+    const letterBackdropEl = document.getElementById('letter-backdrop');
+    const cardMountEl = document.getElementById('card-mount');
+    const stageIndicatorEl = document.getElementById('stage-indicator');
+    const envelopeCalloutEl = document.getElementById('envelope-callout');
+    const orbitHintEl = document.getElementById('orbit-hint');
+
+    function createVintageCornerSVG() {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 64 64');
+      svg.setAttribute('fill', 'none');
+      svg.innerHTML = `
+        <path d="M6 52 C14 38, 22 24, 38 14" stroke="#6c7b58" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M16 36 C11 30, 12 23, 18 24 C21 28, 20 33, 16 36 Z" fill="#899870" opacity="0.72"/>
+        <path d="M24 26 C29 29, 34 27, 34 21 C29 20, 25 22, 24 26 Z" fill="#899870" opacity="0.72"/>
+        <circle cx="40" cy="13" r="4.2" fill="#e59aaa" opacity="0.88"/>
+        <circle cx="46" cy="16" r="3.6" fill="#efb6c2" opacity="0.85"/>
+        <circle cx="37" cy="19" r="3.4" fill="#d97d92" opacity="0.82"/>
+        <circle cx="41" cy="15.5" r="1.7" fill="#d4a24c"/>
+        <circle cx="14" cy="45" r="2.6" fill="#d97d92" opacity="0.72"/>
+      `;
+      return svg;
+    }
+
+    function createRoyalCornerSVG() {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 48 48');
+      svg.setAttribute('fill', 'none');
+      svg.innerHTML = `
+        <path d="M4 40 L4 4 L40 4" stroke="#e4c06d" stroke-width="1.3" opacity="0.8"/>
+        <path d="M4 20 C12 20, 16 14, 16 6" stroke="#e4c06d" stroke-width="1" opacity="0.65"/>
+        <path d="M20 4 C20 12, 14 16, 6 16" stroke="#e4c06d" stroke-width="1" opacity="0.65"/>
+        <circle cx="10" cy="10" r="2.2" fill="#e4c06d" opacity="0.85"/>
+      `;
+      return svg;
+    }
+
+    function buildOpenedLetterCard(stageIndex, { onAdvance, onFold }) {
+      cardMountEl.innerHTML = '';
+      const message = BOUQUET_MESSAGES[stageIndex] || '';
+
+      const card = document.createElement('article');
+      card.className = 'message-card';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'letter-close-btn';
+      closeBtn.setAttribute('aria-label', 'Fold letter back into bouquet');
+      closeBtn.title = 'Fold letter';
+      closeBtn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      `;
+      closeBtn.addEventListener('click', onFold);
+
+      if (stageIndex === 0) {
+        card.classList.add('card-vintage');
+
+        const paper = document.createElement('div');
+        paper.className = 'card-vintage-paper';
+        card.appendChild(paper);
+
+        const innerBorder = document.createElement('div');
+        innerBorder.className = 'card-vintage-border';
+        card.appendChild(innerBorder);
+
+        const threadWrap = document.createElement('div');
+        threadWrap.className = 'vintage-thread-wrap';
+        threadWrap.innerHTML = `
+          <svg viewBox="0 0 68 54" width="68" height="54" fill="none" aria-hidden="true">
+            <path d="M34 4 C24 12, 24 26, 34 38" stroke="#d9b15f" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M34 4 C44 12, 44 26, 34 38" stroke="#f0d38c" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="34" cy="40" r="5" fill="#e5d0ad" stroke="#b98e43" stroke-width="1.8"/>
+            <circle cx="34" cy="40" r="2.2" fill="#5e4028"/>
+          </svg>
+        `;
+        card.appendChild(threadWrap);
+
+        const tl = createVintageCornerSVG();
+        tl.classList.add('vintage-corner', 'tl');
+        const br = createVintageCornerSVG();
+        br.classList.add('vintage-corner', 'br');
+        card.appendChild(tl);
+        card.appendChild(br);
+
+        card.appendChild(closeBtn);
+
+        const kicker = document.createElement('div');
+        kicker.className = 'card-vintage-kicker';
+        kicker.textContent = 'Love Letter I · For Someone Special';
+        card.appendChild(kicker);
+
+        const p = document.createElement('p');
+        p.className = 'card-vintage-text';
+        p.textContent = message;
+        card.appendChild(p);
+      } else if (stageIndex === 1) {
+        card.classList.add('card-glass');
+
+        const shimmer = document.createElement('div');
+        shimmer.className = 'glass-shimmer-layer';
+        for (let i = 0; i < 6; i++) {
+          const mote = document.createElement('span');
+          mote.className = 'shimmer-mote';
+          shimmer.appendChild(mote);
+        }
+        card.appendChild(shimmer);
+        card.appendChild(closeBtn);
+
+        const kicker = document.createElement('div');
+        kicker.className = 'card-glass-kicker';
+        kicker.textContent = 'Love Letter II · A Little Secret';
+        card.appendChild(kicker);
+
+        const p = document.createElement('p');
+        p.className = 'card-glass-text';
+        p.textContent = message;
+        card.appendChild(p);
+      } else {
+        card.classList.add('card-royal');
+
+        const frame = document.createElement('div');
+        frame.className = 'card-royal-filigree-frame';
+        card.appendChild(frame);
+
+        ['tl', 'tr', 'bl', 'br'].forEach((pos) => {
+          const corner = createRoyalCornerSVG();
+          corner.classList.add('royal-corner-svg', pos);
+          card.appendChild(corner);
+        });
+
+        const seal = document.createElement('div');
+        seal.className = 'wax-seal';
+        seal.innerHTML = `
+          <svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" aria-hidden="true">
+            <path d="M32 4 C39 4, 43 8, 49 9 C54 11, 56 17, 59 22 C61 28, 58 34, 59 40 C58 46, 53 51, 48 55 C42 58, 37 60, 32 59 C26 60, 20 57, 15 54 C10 50, 6 45, 5 39 C4 33, 6 27, 6 21 C8 15, 13 10, 19 8 C24 6, 27 4, 32 4 Z" fill="#9c142e" stroke="#e4c06d" stroke-width="1.5"/>
+            <circle cx="32" cy="32" r="19" fill="#7d0d23" stroke="#e4c06d" stroke-width="1.1" stroke-dasharray="2 1.5"/>
+            <path d="M32 21 C36 21, 38 24, 38 28 C38 33, 32 38, 32 42 C32 38, 26 33, 26 28 C26 24, 28 21, 32 21 Z" fill="#e4c06d" opacity="0.92"/>
+            <circle cx="32" cy="27" r="2.6" fill="#7d0d23"/>
+          </svg>
+        `;
+        card.appendChild(seal);
+        card.appendChild(closeBtn);
+
+        const kicker = document.createElement('div');
+        kicker.className = 'card-royal-kicker';
+        kicker.textContent = 'Love Letter III · Keepsake Letter';
+        card.appendChild(kicker);
+
+        const scroll = document.createElement('div');
+        scroll.className = 'card-royal-scroll';
+
+        const p = document.createElement('p');
+        p.className = 'card-royal-text';
+        p.textContent = message;
+        scroll.appendChild(p);
+        card.appendChild(scroll);
+      }
+
+      // Action Button lives ONLY inside the opened letter
+      const footer = document.createElement('div');
+      footer.className = 'letter-footer';
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'letter-action-btn';
+      actionBtn.textContent = stageIndex === 0
+        ? 'Open Second Bouquet'
+        : stageIndex === 1
+          ? 'Open Third Bouquet'
+          : 'Replay Bouquets';
+      actionBtn.addEventListener('click', onAdvance);
+      footer.appendChild(actionBtn);
+      card.appendChild(footer);
+
+      cardMountEl.appendChild(card);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          card.classList.add('is-visible');
+        });
+      });
+    }
+
+    // =========================================================================
+    // BOOTSTRAP THREE.JS VIA CDN
+    // =========================================================================
+    async function boot() {
+      const loadingOverlay = document.getElementById('loading-overlay');
+      const loaderStatus = document.getElementById('loader-status');
+
+      let THREE, OrbitControls, RoomEnvironment;
+      try {
+        const [threeMod, orbitMod, envMod] = await Promise.all([
+          import(/* @vite-ignore */ 'https://esm.sh/three@0.170.0'),
+          import(/* @vite-ignore */ 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js'),
+          import(/* @vite-ignore */ 'https://esm.sh/three@0.170.0/examples/jsm/environments/RoomEnvironment.js')
+        ]);
+        THREE = threeMod;
+        OrbitControls = orbitMod.OrbitControls;
+        RoomEnvironment = envMod.RoomEnvironment;
+      } catch (err) {
+        loaderStatus.textContent = 'Could not load 3D engine from CDN. Please check your connection and refresh.';
+        console.error(err);
+        return;
+      }
+
+      // =======================================================================
+      // RENDERER, SCENE, ENVIRONMENT & CAMERA
+      // =======================================================================
+      const container = document.getElementById('canvas-container');
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+      });
+
+      const scene = new THREE.Scene();
+      const bgColors = [
+        new THREE.Color(0x160c17),
+        new THREE.Color(0x140e21),
+        new THREE.Color(0x18070f)
+      ];
+      const currentBgColor = bgColors[0].clone();
+      scene.background = currentBgColor;
+      scene.fog = new THREE.FogExp2(currentBgColor.getHex(), 0.042);
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      scene.environment = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+      scene.environmentIntensity = 0.72;
+      roomEnv.dispose();
+      pmremGenerator.dispose();
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 60);
+      const BASE_CAM_POS = new THREE.Vector3(0.12, 1.92, 5.45);
+      const BASE_TARGET = new THREE.Vector3(0, 1.38, 0);
+      camera.position.copy(BASE_CAM_POS);
+
+      let photoPresents = [];
+      let orbitRadiusX = 2.02;
+      let orbitRadiusZ = 1.62;
+      let photoBaseScale = 0.78;
+
+      function updateCameraProjection() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / h;
+        camera.aspect = aspect;
+        camera.clearViewOffset();
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+
+        if (aspect >= 1.1) {
+          BASE_CAM_POS.set(0.12, 1.92, 5.45);
+          orbitRadiusX = 2.02;
+          orbitRadiusZ = 1.62;
+          photoBaseScale = 0.78;
+        } else {
+          BASE_CAM_POS.set(0.08, 1.96, 6.85);
+          orbitRadiusX = 1.24;
+          orbitRadiusZ = 1.32;
+          photoBaseScale = 0.56;
+        }
+      }
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(BASE_TARGET);
+      controls.enableDamping = !isSoftwareGl;
+      controls.dampingFactor = 0.06;
+      controls.enablePan = false;
+      controls.minDistance = 2.4;
+      controls.maxDistance = 8.4;
+      controls.minPolarAngle = Math.PI * 0.16;
+      controls.maxPolarAngle = Math.PI * 0.62;
+      controls.rotateSpeed = 0.78;
+      controls.update();
+
+      let hintDismissed = false;
+      controls.addEventListener('start', () => {
+        if (!hintDismissed) {
+          hintDismissed = true;
+          orbitHintEl.classList.add('is-faded');
+        }
+      });
+
+      // =======================================================================
+      // 3-POINT STUDIO LIGHTING RIG
+      // =======================================================================
+      const hemiLight = new THREE.HemisphereLight(0xf6d8ea, 0x261220, 0.85);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff1e4, 2.15);
+      keyLight.position.set(3.8, 6.2, 4.4);
+      keyLight.castShadow = !isSoftwareGl;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 16;
+      keyLight.shadow.camera.left = -3.2;
+      keyLight.shadow.camera.right = 3.2;
+      keyLight.shadow.camera.top = 3.5;
+      keyLight.shadow.camera.bottom = -3.0;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.02;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xd9c2ff, 0.65);
+      fillLight.position.set(-4.2, 2.8, 2.5);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffb5c8, 1.45);
+      rimLight.position.set(-1.6, 3.8, -4.6);
+      scene.add(rimLight);
+
+      const heartGlowLight = new THREE.PointLight(0xffc9a8, 0.9, 6, 1.8);
+      heartGlowLight.position.set(0, 1.45, 0.25);
+      scene.add(heartGlowLight);
+
+      // =======================================================================
+      // PROCEDURAL TEXTURES (ZERO 404s)
+      // =======================================================================
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+      function makeKraftTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#c8a378';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2400; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          const len = 3 + Math.random() * 14;
+          const ang = (Math.random() - 0.5) * 0.4;
+          ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(94, 65, 38, 0.14)' : 'rgba(242, 222, 192, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeVelvetTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#380917';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 5500; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130, 20, 48, 0.16)' : 'rgba(18, 2, 7, 0.2)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(228, 192, 109, 0.12)';
+        ctx.lineWidth = 1;
+        for (let d = -256; d < 512; d += 32) {
+          ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + 256, 256); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(d, 256); ctx.lineTo(d + 256, 0); ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeMarbleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createRadialGradient(256, 256, 20, 256, 256, 256);
+        grad.addColorStop(0, '#2a1a2b');
+        grad.addColorStop(1, '#140b15');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        for (let v = 0; v < 26; v++) {
+          ctx.beginPath();
+          let x = Math.random() * 512;
+          let y = Math.random() * 512;
+          ctx.moveTo(x, y);
+          for (let s = 0; s < 14; s++) {
+            x += (Math.random() - 0.5) * 90;
+            y += (Math.random() - 0.5) * 90;
+            ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = v % 3 === 0 ? 'rgba(228, 192, 109, 0.14)' : 'rgba(240, 210, 224, 0.08)';
+          ctx.lineWidth = 0.8 + Math.random() * 1.4;
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeEnvelopeFaceTexture(theme) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 352;
+        const ctx = c.getContext('2d');
+
+        if (theme === 0) {
+          // Cream handmade paper envelope
+          const g = ctx.createLinearGradient(0, 0, 512, 352);
+          g.addColorStop(0, '#faf2e1');
+          g.addColorStop(1, '#ebd9b8');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 512, 352);
+          ctx.strokeStyle = 'rgba(136, 98, 56, 0.42)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(18, 18, 476, 316);
+          ctx.fillStyle = '#5c3c28';
+          ctx.font = 'italic 600 32px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Tap to open prize', 256, 266);
+        } else if (theme === 1) {
+          // Frosted rose-plum envelope with rose-gold border
+          const g = ctx.createLinearGradient(0, 0, 512, 352);
+          g.addColorStop(0, '#442442');
+          g.addColorStop(1, '#29142c');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 512, 352);
+          ctx.strokeStyle = '#ebb8a8';
+          ctx.lineWidth = 5;
+          ctx.strokeRect(18, 18, 476, 316);
+          ctx.fillStyle = '#fbe8e2';
+          ctx.font = '600 32px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Tap to open prize', 256, 266);
+        } else {
+          // Royal burgundy velvet envelope with gold-foil border
+          const g = ctx.createLinearGradient(0, 0, 512, 352);
+          g.addColorStop(0, '#5a1127');
+          g.addColorStop(1, '#2c0510');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 512, 352);
+          ctx.strokeStyle = '#e4c06d';
+          ctx.lineWidth = 5;
+          ctx.strokeRect(18, 18, 476, 316);
+          ctx.strokeStyle = 'rgba(228, 192, 109, 0.5)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(28, 28, 456, 296);
+          ctx.fillStyle = '#faeacc';
+          ctx.font = '600 32px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Tap to open prize', 256, 266);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+        return tex;
+      }
+
+      function makeSoftGlowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        g.addColorStop(0.28, 'rgba(255, 232, 215, 0.72)');
+        g.addColorStop(0.65, 'rgba(255, 195, 210, 0.22)');
+        g.addColorStop(1, 'rgba(255, 180, 200, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeContactShadowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+        g.addColorStop(0, 'rgba(5, 2, 6, 0.72)');
+        g.addColorStop(0.55, 'rgba(5, 2, 6, 0.34)');
+        g.addColorStop(1, 'rgba(5, 2, 6, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const kraftTex = makeKraftTexture();
+      const velvetTex = makeVelvetTexture();
+      const marbleTex = makeMarbleTexture();
+      const glowTex = makeSoftGlowTexture();
+      const contactShadowTex = makeContactShadowTexture();
+
+      // =======================================================================
+      // 3D CLOSED LOVE LETTER / ENVELOPE BUILDER (TUCKED INSIDE EACH BOUQUET)
+      // =======================================================================
+      function build3DLoveLetter(themeIndex, fadeMaterialsList) {
+        const group = new THREE.Group();
+        const W = 0.56;
+        const H = 0.38;
+        const D = 0.032;
+
+        const faceTex = makeEnvelopeFaceTexture(themeIndex);
+
+        const bodyColor = themeIndex === 0 ? 0xf3e4c9 : themeIndex === 1 ? 0x381c37 : 0x450a1c;
+        const flapColor = themeIndex === 0 ? 0xfaf0dc : themeIndex === 1 ? 0x4d284a : 0x5c1026;
+        const sealColor = themeIndex === 0 ? 0xd4788f : themeIndex === 1 ? 0xe6b8ab : 0xb31432;
+        const trimColor = themeIndex === 0 ? 0xd2a854 : themeIndex === 1 ? 0xf2c8ba : 0xe4c06d;
+
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+          color: bodyColor,
+          roughness: themeIndex === 2 ? 0.8 : 0.45,
+          metalness: themeIndex === 1 ? 0.12 : 0.04,
+          sheen: themeIndex === 2 ? 0.9 : 0.4,
+          sheenColor: new THREE.Color(trimColor)
+        });
+
+        const frontFaceMat = new THREE.MeshPhysicalMaterial({
+          map: faceTex,
+          roughness: 0.42,
+          metalness: themeIndex === 1 ? 0.08 : 0.02
+        });
+
+        const flapMat = new THREE.MeshPhysicalMaterial({
+          color: flapColor,
+          roughness: themeIndex === 2 ? 0.78 : 0.42,
+          metalness: themeIndex === 1 ? 0.14 : 0.05,
+          sheen: 0.65,
+          sheenColor: new THREE.Color(trimColor),
+          side: THREE.DoubleSide
+        });
+
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: trimColor,
+          metalness: 0.9,
+          roughness: 0.2
+        });
+
+        const sealMat = new THREE.MeshPhysicalMaterial({
+          color: sealColor,
+          roughness: 0.34,
+          metalness: 0.12,
+          clearcoat: 0.55
+        });
+
+        const innerSheetMat = new THREE.MeshStandardMaterial({
+          color: themeIndex === 0 ? 0xfffaf0 : themeIndex === 1 ? 0xfaeff4 : 0xfdf2e0,
+          roughness: 0.55
+        });
+
+        fadeMaterialsList.push(bodyMat, frontFaceMat, flapMat, trimMat, sealMat, innerSheetMat);
+
+        // 1. Beveled Envelope Body
+        const envShape = new THREE.Shape();
+        const r = 0.02;
+        envShape.moveTo(-W / 2 + r, -H / 2);
+        envShape.lineTo(W / 2 - r, -H / 2);
+        envShape.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + r);
+        envShape.lineTo(W / 2, H / 2 - r);
+        envShape.quadraticCurveTo(W / 2, H / 2, W / 2 - r, H / 2);
+        envShape.lineTo(-W / 2 + r, H / 2);
+        envShape.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - r);
+        envShape.lineTo(-W / 2, -H / 2 + r);
+        envShape.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + r, -H / 2);
+
+        const bodyGeo = new THREE.ExtrudeGeometry(envShape, {
+          depth: D,
+          bevelEnabled: true,
+          bevelThickness: 0.006,
+          bevelSize: 0.006,
+          bevelSegments: 2
+        });
+        bodyGeo.center();
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.castShadow = !isSoftwareGl;
+        group.add(bodyMesh);
+
+        // Front printed face plate ("Tap to open prize" baked cleanly onto 3D envelope)
+        const faceMesh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.97, H * 0.96), frontFaceMat);
+        faceMesh.position.z = D / 2 + 0.007;
+        group.add(faceMesh);
+
+        // Gold/Rose-gold edge frame on front
+        const trimFrame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.012, H + 0.012, D * 0.35), trimMat);
+        trimFrame.position.z = -0.004;
+        group.add(trimFrame);
+
+        // 2. Inner folded letter sheet (rises out when tapped!)
+        const innerSheet = new THREE.Mesh(new THREE.BoxGeometry(W * 0.88, H * 0.84, 0.008), innerSheetMat);
+        innerSheet.position.set(0, 0.0, 0.004);
+        group.add(innerSheet);
+
+        // 3. Hinged 3D Triangular Top Flap (hinges open smoothly from top edge)
+        const flapPivot = new THREE.Group();
+        flapPivot.position.set(0, H / 2 - 0.004, D / 2 + 0.009);
+
+        const flapShape = new THREE.Shape();
+        flapShape.moveTo(-W / 2 + 0.01, 0);
+        flapShape.lineTo(W / 2 - 0.01, 0);
+        flapShape.lineTo(0.025, -H * 0.56);
+        flapShape.quadraticCurveTo(0, -H * 0.60, -0.025, -H * 0.56);
+        flapShape.closePath();
+
+        const flapGeo = new THREE.ExtrudeGeometry(flapShape, {
+          depth: 0.006,
+          bevelEnabled: true,
+          bevelThickness: 0.003,
+          bevelSize: 0.003,
+          bevelSegments: 2
+        });
+        const flapMesh = new THREE.Mesh(flapGeo, flapMat);
+        flapPivot.add(flapMesh);
+
+        // 4. Sculpted 3D Wax Seal / Clasp at flap tip
+        const sealGroup = new THREE.Group();
+        sealGroup.position.set(0, -H * 0.53, 0.014);
+        const waxRim = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.014, 18), sealMat);
+        waxRim.rotation.x = Math.PI / 2;
+        sealGroup.add(waxRim);
+        const waxCrest = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.006, 8, 20), trimMat);
+        waxCrest.position.z = 0.007;
+        sealGroup.add(waxCrest);
+        const heartDot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), trimMat);
+        heartDot.scale.set(1, 1, 0.5);
+        heartDot.position.z = 0.008;
+        sealGroup.add(heartDot);
+
+        flapPivot.add(sealGroup);
+        group.add(flapPivot);
+
+        // 5. Generous invisible tap target proxy for effortless raycasting on mobile & desktop
+        const hitProxy = new THREE.Mesh(
+          new THREE.BoxGeometry(W * 1.45, H * 1.55, 0.24),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitProxy.userData.isEnvelopeHit = true;
+        group.add(hitProxy);
+
+        // Anchor point for optional 3D-projected callout label
+        const labelAnchor = new THREE.Object3D();
+        labelAnchor.position.set(0, H * 0.72, D * 0.6);
+        group.add(labelAnchor);
+
+        group.userData.flapPivot = flapPivot;
+        group.userData.innerSheet = innerSheet;
+        group.userData.hitProxy = hitProxy;
+        group.userData.labelAnchor = labelAnchor;
+        group.userData.openAmount = 0;
+
+        return group;
+      }
+
+      // =======================================================================
+      // PROCEDURAL BOTANICAL GEOMETRY BUILDERS
+      // =======================================================================
+      const _c1 = new THREE.Color();
+      const _c2 = new THREE.Color();
+      const _cOut = new THREE.Color();
+
+      function createPetalGeometry({
+        width = 0.28,
+        height = 0.48,
+        cup = 0.08,
+        arch = 0.14,
+        tipCurl = 0.06,
+        ruffle = 0.0,
+        taperTip = 0.25,
+        baseColor = 0xfff3ea,
+        tipColor = 0xf8aec3,
+        segU = 8,
+        segV = 12
+      }) {
+        const geo = new THREE.BufferGeometry();
+        const cols = segU + 1;
+        const rows = segV + 1;
+        const positions = new Float32Array(cols * rows * 3);
+        const colors = new Float32Array(cols * rows * 3);
+        const uvs = new Float32Array(cols * rows * 2);
+        const indices = [];
+
+        _c1.setHex(baseColor);
+        _c2.setHex(tipColor);
+
+        let ptr = 0;
+        let uvPtr = 0;
+        for (let iy = 0; iy < rows; iy++) {
+          const v = iy / segV;
+          const belly = Math.sin(Math.pow(v, 0.72) * Math.PI);
+          const tipScale = THREE.MathUtils.lerp(1.0, taperTip, Math.pow(v, 3.2));
+          const halfW = width * (0.14 + 0.86 * belly) * tipScale;
+
+          for (let ix = 0; ix < cols; ix++) {
+            const u = (ix / segU) * 2 - 1;
+            const x = u * halfW;
+            const y = v * height;
+
+            const edgeRuffle = ruffle * Math.pow(v, 1.5) * Math.sin(u * Math.PI * 2.5) * Math.abs(u);
+            const zCup = -cup * (1 - u * u) * Math.sin(v * Math.PI * 0.9);
+            const zArch = arch * Math.sin(v * Math.PI * 0.65);
+            const zCurl = tipCurl * Math.pow(Math.max(0, v - 0.62) / 0.38, 2.0);
+            const z = zCup + zArch + zCurl + edgeRuffle;
+
+            positions[ptr] = x;
+            positions[ptr + 1] = y;
+            positions[ptr + 2] = z;
+
+            _cOut.copy(_c1).lerp(_c2, Math.pow(v, 0.85));
+            colors[ptr] = _cOut.r;
+            colors[ptr + 1] = _cOut.g;
+            colors[ptr + 2] = _cOut.b;
+
+            uvs[uvPtr] = ix / segU;
+            uvs[uvPtr + 1] = v;
+
+            ptr += 3;
+            uvPtr += 2;
+          }
+        }
+
+        for (let iy = 0; iy < segV; iy++) {
+          for (let ix = 0; ix < segU; ix++) {
+            const a = iy * cols + ix;
+            const b = a + 1;
+            const c = (iy + 1) * cols + ix;
+            const d = c + 1;
+            indices.push(a, b, d, a, d, c);
+          }
+        }
+
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createLeafGeometry(length = 0.72, maxWidth = 0.16, arch = 0.22, fold = 0.045) {
+        const segU = 6;
+        const segV = 10;
+        const geo = new THREE.BufferGeometry();
+        const cols = segU + 1;
+        const rows = segV + 1;
+        const positions = new Float32Array(cols * rows * 3);
+        const indices = [];
+
+        let ptr = 0;
+        for (let iy = 0; iy < rows; iy++) {
+          const v = iy / segV;
+          const halfW = maxWidth * Math.sin(Math.pow(v, 0.75) * Math.PI);
+          for (let ix = 0; ix < cols; ix++) {
+            const u = (ix / segU) * 2 - 1;
+            const x = u * halfW;
+            const y = v * length - arch * Math.pow(v, 2.2) * 0.45;
+            const z = arch * Math.pow(v, 1.8) + Math.abs(u) * fold * (1 - v * 0.5);
+            positions[ptr] = x;
+            positions[ptr + 1] = y;
+            positions[ptr + 2] = z;
+            ptr += 3;
+          }
+        }
+        for (let iy = 0; iy < segV; iy++) {
+          for (let ix = 0; ix < segU; ix++) {
+            const a = iy * cols + ix;
+            const b = a + 1;
+            const c = (iy + 1) * cols + ix;
+            const d = c + 1;
+            indices.push(a, b, d, a, d, c);
+          }
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createStemGeometry(height = 1.35, curveOffset = 0.08, radius = 0.022) {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(curveOffset * 0.6, height * 0.35, curveOffset * 0.35),
+          new THREE.Vector3(-curveOffset * 0.3, height * 0.72, curveOffset * 0.15),
+          new THREE.Vector3(0, height, 0)
+        ]);
+        return new THREE.TubeGeometry(curve, 14, radius, 7, false);
+      }
+
+      function createSculptedWrapCone(radiusBottom, radiusTop, height, flare = 0.18) {
+        const geo = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 36, 10, true);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const t = (y + height * 0.5) / height;
+          const angle = Math.atan2(z, x);
+          const wave = Math.sin(angle * 3 + 0.6) * 0.08 + Math.cos(angle * 2) * 0.06;
+          const frontDip = -Math.max(0, Math.sin(angle)) * 0.24;
+          const radialBoost = 1 + Math.pow(t, 1.8) * (flare + wave);
+          pos.setX(i, x * radialBoost);
+          pos.setZ(i, z * radialBoost);
+          pos.setY(i, y + Math.pow(t, 2.1) * (wave * 1.4 + frontDip));
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createRibbonBowGroup(ribbonMat, scale = 1.0) {
+        const bow = new THREE.Group();
+
+        const bandGeo = new THREE.TorusGeometry(0.28 * scale, 0.032 * scale, 10, 32);
+        const band = new THREE.Mesh(bandGeo, ribbonMat);
+        band.rotation.x = Math.PI / 2;
+        band.scale.set(1.06, 1.0, 1.35);
+        bow.add(band);
+
+        const knotGeo = new THREE.SphereGeometry(0.068 * scale, 14, 12);
+        knotGeo.scale(1.15, 0.88, 0.85);
+        const knot = new THREE.Mesh(knotGeo, ribbonMat);
+        knot.position.set(0, 0, 0.30 * scale);
+        bow.add(knot);
+
+        [-1, 1].forEach((dir) => {
+          const loopCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, 0, 0.30 * scale),
+            new THREE.Vector3(dir * 0.14 * scale, 0.11 * scale, 0.35 * scale),
+            new THREE.Vector3(dir * 0.27 * scale, 0.05 * scale, 0.28 * scale),
+            new THREE.Vector3(dir * 0.22 * scale, -0.07 * scale, 0.26 * scale),
+            new THREE.Vector3(0, -0.01 * scale, 0.30 * scale)
+          ]);
+          const loopGeo = new THREE.TubeGeometry(loopCurve, 20, 0.034 * scale, 8, false);
+          loopGeo.scale(1, 1.15, 0.52);
+          bow.add(new THREE.Mesh(loopGeo, ribbonMat));
+
+          const tailCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0, -0.01 * scale, 0.30 * scale),
+            new THREE.Vector3(dir * 0.09 * scale, -0.17 * scale, 0.34 * scale),
+            new THREE.Vector3(dir * 0.15 * scale, -0.36 * scale, 0.27 * scale),
+            new THREE.Vector3(dir * 0.19 * scale, -0.52 * scale, 0.31 * scale)
+          ]);
+          const tailGeo = new THREE.TubeGeometry(tailCurve, 14, 0.025 * scale, 6, false);
+          tailGeo.scale(1.25, 1, 0.36);
+          bow.add(new THREE.Mesh(tailGeo, ribbonMat));
+        });
+
+        return bow;
+      }
+
+      // =======================================================================
+      // PEDESTAL (REFLECTIVE OBSIDIAN-MARBLE PLINTH)
+      // =======================================================================
+      const pedestalGroup = new THREE.Group();
+      const latheProfile = [
+        new THREE.Vector2(0.0, -1.65),
+        new THREE.Vector2(1.42, -1.65),
+        new THREE.Vector2(1.42, -1.48),
+        new THREE.Vector2(1.22, -1.36),
+        new THREE.Vector2(0.86, -1.16),
+        new THREE.Vector2(0.76, -0.68),
+        new THREE.Vector2(0.92, -0.52),
+        new THREE.Vector2(1.26, -0.44),
+        new THREE.Vector2(1.26, -0.34),
+        new THREE.Vector2(0.0, -0.34)
+      ];
+      const pedestalGeo = new THREE.LatheGeometry(latheProfile, 48);
+      const pedestalMat = new THREE.MeshPhysicalMaterial({
+        map: marbleTex,
+        roughness: 0.18,
+        metalness: 0.12,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.1,
+        envMapIntensity: 1.15
+      });
+      const pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
+      pedestalMesh.receiveShadow = true;
+      pedestalGroup.add(pedestalMesh);
+
+      const trimGeo = new THREE.TorusGeometry(1.26, 0.018, 10, 64);
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xe2bc66,
+        metalness: 0.92,
+        roughness: 0.22
+      });
+      const trimMesh = new THREE.Mesh(trimGeo, goldTrimMat);
+      trimMesh.rotation.x = Math.PI / 2;
+      trimMesh.position.y = -0.345;
+      pedestalGroup.add(trimMesh);
+
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.3, 2.3),
+        new THREE.MeshBasicMaterial({
+          map: contactShadowTex,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false
+        })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = -0.32;
+      pedestalGroup.add(shadowPlane);
+      scene.add(pedestalGroup);
+
+      // =======================================================================
+      // BOUQUET 1: PASTEL PINK & WHITE TULIPS + KRAFT WRAP + 3D LETTER 1
+      // =======================================================================
+      function buildBouquet1() {
+        const root = new THREE.Group();
+        root.userData.bloomParts = [];
+        root.userData.fadeMaterials = [];
+
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x4c784d, roughness: 0.58, metalness: 0.04 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c8c5b, roughness: 0.52, side: THREE.DoubleSide });
+        const pinkPetalMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.42, sheen: 0.65, sheenColor: new THREE.Color(0xffd6e4), sheenRoughness: 0.45, side: THREE.DoubleSide
+        });
+        const whitePetalMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.38, sheen: 0.6, sheenColor: new THREE.Color(0xfff6f8), sheenRoughness: 0.4, side: THREE.DoubleSide
+        });
+        const pistilMat = new THREE.MeshStandardMaterial({ color: 0xe6c15a, roughness: 0.5 });
+
+        const tulipPetalPinkGeo = createPetalGeometry({
+          width: 0.24, height: 0.42, cup: 0.095, arch: -0.055, tipCurl: -0.04, taperTip: 0.35,
+          baseColor: 0xfff5ec, tipColor: 0xf69eb7
+        });
+        const tulipPetalWhiteGeo = createPetalGeometry({
+          width: 0.24, height: 0.42, cup: 0.095, arch: -0.055, tipCurl: -0.04, taperTip: 0.35,
+          baseColor: 0xfef8e6, tipColor: 0xfcecf1
+        });
+        const tulipLeafGeo = createLeafGeometry(0.95, 0.14, 0.28, 0.04);
+        const stemGeo = createStemGeometry(1.42, 0.06, 0.022);
+        const pistilGeo = new THREE.ConeGeometry(0.032, 0.11, 8);
+
+        root.userData.fadeMaterials.push(stemMat, leafMat, pinkPetalMat, whitePetalMat, pistilMat);
+
+        function createTulip(isPink) {
+          const g = new THREE.Group();
+          const stem = new THREE.Mesh(stemGeo, stemMat);
+          stem.castShadow = !isSoftwareGl;
+          g.add(stem);
+
+          const head = new THREE.Group();
+          head.position.y = 1.38;
+          g.add(head);
+
+          const pistil = new THREE.Mesh(pistilGeo, pistilMat);
+          pistil.position.y = 0.09;
+          head.add(pistil);
+
+          const pGeo = isPink ? tulipPetalPinkGeo : tulipPetalWhiteGeo;
+          const pMat = isPink ? pinkPetalMat : whitePetalMat;
+
+          for (let ring = 0; ring < 2; ring++) {
+            const count = 3;
+            const rOffset = ring === 0 ? 0.035 : 0.055;
+            const tilt = ring === 0 ? -0.14 : -0.22;
+            for (let i = 0; i < count; i++) {
+              const a = (i / count) * Math.PI * 2 + ring * (Math.PI / 3);
+              const holder = new THREE.Group();
+              holder.rotation.y = a;
+              const p = new THREE.Mesh(pGeo, pMat);
+              p.position.z = rOffset;
+              p.rotation.x = tilt;
+              p.castShadow = !isSoftwareGl;
+              holder.add(p);
+              head.add(holder);
+            }
+          }
+          return g;
+        }
+
+        const placements = [
+          { r: 0.0, a: 0, h: 0.22, tilt: 0.02, pink: true },
+          { r: 0.24, a: 0.3, h: 0.14, tilt: 0.20, pink: false },
+          { r: 0.25, a: 1.55, h: 0.12, tilt: 0.22, pink: true },
+          { r: 0.24, a: 2.8, h: 0.15, tilt: 0.19, pink: false },
+          { r: 0.26, a: 4.1, h: 0.11, tilt: 0.23, pink: true },
+          { r: 0.24, a: 5.3, h: 0.14, tilt: 0.21, pink: false },
+          { r: 0.45, a: 0.0, h: -0.02, tilt: 0.38, pink: true },
+          { r: 0.46, a: 0.9, h: -0.04, tilt: 0.41, pink: false },
+          { r: 0.45, a: 1.8, h: 0.0, tilt: 0.37, pink: true },
+          { r: 0.47, a: 2.7, h: -0.03, tilt: 0.42, pink: false },
+          { r: 0.46, a: 3.6, h: -0.01, tilt: 0.39, pink: true },
+          { r: 0.45, a: 4.5, h: -0.05, tilt: 0.41, pink: true },
+          { r: 0.46, a: 5.4, h: -0.02, tilt: 0.38, pink: false }
+        ];
+
+        placements.forEach((cfg, idx) => {
+          const tulip = createTulip(cfg.pink);
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.25 + cfg.h, 0);
+          pivot.rotation.y = cfg.a;
+          tulip.rotation.x = cfg.tilt;
+          tulip.position.z = cfg.r * 0.32;
+          pivot.add(tulip);
+
+          const dir = new THREE.Vector3(Math.sin(cfg.a), 0.15, Math.cos(cfg.a)).normalize();
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: dir,
+            rotAxis: new THREE.Vector3(Math.cos(cfg.a), 0, -Math.sin(cfg.a)),
+            spreadAngle: 0.72 + (idx % 3) * 0.14,
+            spreadDist: 0.95 + cfg.r * 0.8
+          });
+          root.add(pivot);
+        });
+
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + 0.2;
+          const leafPivot = new THREE.Group();
+          leafPivot.position.set(0, 0.82, 0);
+          leafPivot.rotation.y = a;
+          const leaf = new THREE.Mesh(tulipLeafGeo, leafMat);
+          leaf.rotation.x = 0.48 + (i % 2) * 0.12;
+          leaf.position.z = 0.24;
+          leafPivot.add(leaf);
+
+          root.userData.bloomParts.push({
+            obj: leafPivot,
+            basePos: leafPivot.position.clone(),
+            baseRot: leafPivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), -0.05, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.88,
+            spreadDist: 1.05
+          });
+          root.add(leafPivot);
+        }
+
+        const kraftMat = new THREE.MeshStandardMaterial({
+          map: kraftTex,
+          roughness: 0.88,
+          metalness: 0.02,
+          side: THREE.DoubleSide
+        });
+        const tissueMat = new THREE.MeshStandardMaterial({
+          color: 0xfdf4ee,
+          roughness: 0.75,
+          side: THREE.DoubleSide
+        });
+        const silkRibbonMat = new THREE.MeshPhysicalMaterial({
+          color: 0xd9758f,
+          roughness: 0.28,
+          metalness: 0.1,
+          sheen: 0.95,
+          sheenColor: new THREE.Color(0xffc2d4)
+        });
+        root.userData.fadeMaterials.push(kraftMat, tissueMat, silkRibbonMat);
+
+        const wrapGeo = createSculptedWrapCone(0.18, 0.76, 1.48, 0.26);
+        const wrapMesh = new THREE.Mesh(wrapGeo, kraftMat);
+        wrapMesh.position.y = 0.44;
+        wrapMesh.castShadow = !isSoftwareGl;
+        wrapMesh.receiveShadow = true;
+        root.add(wrapMesh);
+        root.userData.wrapGroup = wrapMesh;
+
+        const innerTissueGeo = createSculptedWrapCone(0.20, 0.74, 1.38, 0.22);
+        const innerTissue = new THREE.Mesh(innerTissueGeo, tissueMat);
+        innerTissue.position.y = 0.56;
+        innerTissue.rotation.y = 0.8;
+        root.add(innerTissue);
+        root.userData.innerWrap = innerTissue;
+
+        const bow = createRibbonBowGroup(silkRibbonMat, 1.04);
+        bow.position.set(0, 0.32, 0);
+        root.add(bow);
+        root.userData.bow = bow;
+
+        // 3D Closed Love Letter 1 tucked neatly into Bouquet 1
+        const letter3D = build3DLoveLetter(0, root.userData.fadeMaterials);
+        letter3D.position.set(0.22, 1.16, 0.58);
+        letter3D.rotation.set(-0.22, 0.18, -0.06);
+        letter3D.userData.basePos = letter3D.position.clone();
+        letter3D.userData.baseRot = letter3D.rotation.clone();
+        root.add(letter3D);
+        root.userData.letter3D = letter3D;
+
+        return root;
+      }
+
+      // =======================================================================
+      // BOUQUET 2: PEONIES, LAVENDER & DAISIES + FROSTED VELLUM + 3D LETTER 2
+      // =======================================================================
+      function buildBouquet2() {
+        const root = new THREE.Group();
+        root.userData.bloomParts = [];
+        root.userData.fadeMaterials = [];
+
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x4b7454, roughness: 0.62 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c8a65, roughness: 0.55, side: THREE.DoubleSide });
+        const peonyBlushMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.44, sheen: 0.75, sheenColor: new THREE.Color(0xffe1ea), side: THREE.DoubleSide
+        });
+        const peonyCoralMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.44, sheen: 0.75, sheenColor: new THREE.Color(0xffccd6), side: THREE.DoubleSide
+        });
+        const daisyPetalMat = new THREE.MeshStandardMaterial({
+          vertexColors: true, roughness: 0.45, side: THREE.DoubleSide
+        });
+        const daisyCenterMat = new THREE.MeshStandardMaterial({ color: 0xe6a622, roughness: 0.78 });
+        const lavenderMat = new THREE.MeshStandardMaterial({ color: 0x9172c7, roughness: 0.52 });
+
+        const peonyOuterGeo = createPetalGeometry({
+          width: 0.26, height: 0.30, cup: 0.08, arch: 0.14, tipCurl: 0.04, ruffle: 0.028, taperTip: 0.78,
+          baseColor: 0xf4a5b9, tipColor: 0xffeef3, segU: 8, segV: 8
+        });
+        const peonyInnerGeo = createPetalGeometry({
+          width: 0.20, height: 0.24, cup: 0.09, arch: 0.04, tipCurl: -0.02, ruffle: 0.032, taperTip: 0.75,
+          baseColor: 0xe87b97, tipColor: 0xfad2dd, segU: 6, segV: 7
+        });
+        const peonyCoralOuterGeo = createPetalGeometry({
+          width: 0.26, height: 0.30, cup: 0.08, arch: 0.14, tipCurl: 0.04, ruffle: 0.028, taperTip: 0.78,
+          baseColor: 0xe4748c, tipColor: 0xfcd8de, segU: 8, segV: 8
+        });
+        const daisyPetalGeo = createPetalGeometry({
+          width: 0.068, height: 0.22, cup: 0.015, arch: 0.09, tipCurl: 0.02, taperTip: 0.45,
+          baseColor: 0xfff8df, tipColor: 0xffffff, segU: 4, segV: 6
+        });
+        const stemGeo = createStemGeometry(1.42, 0.07, 0.018);
+        const tallStemGeo = createStemGeometry(1.68, 0.08, 0.012);
+        const leafGeo = createLeafGeometry(0.55, 0.15, 0.16, 0.03);
+        const stamenGeo = new THREE.SphereGeometry(0.055, 10, 8);
+        const daisyDiscGeo = new THREE.SphereGeometry(0.082, 14, 10);
+        daisyDiscGeo.scale(1, 0.55, 1);
+        const lavFloretGeo = new THREE.SphereGeometry(0.026, 7, 6);
+        lavFloretGeo.scale(0.85, 1.4, 0.85);
+
+        root.userData.fadeMaterials.push(
+          stemMat, leafMat, peonyBlushMat, peonyCoralMat, daisyPetalMat, daisyCenterMat, lavenderMat
+        );
+
+        function createPeony(isCoral) {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(stemGeo, stemMat));
+          const head = new THREE.Group();
+          head.position.y = 1.40;
+          g.add(head);
+
+          const stamen = new THREE.Mesh(stamenGeo, daisyCenterMat);
+          stamen.position.y = 0.05;
+          head.add(stamen);
+
+          const mat = isCoral ? peonyCoralMat : peonyBlushMat;
+          const outGeo = isCoral ? peonyCoralOuterGeo : peonyOuterGeo;
+
+          const rings = [
+            { count: 6, tilt: 0.34, r: 0.028, geo: peonyInnerGeo },
+            { count: 8, tilt: 0.65, r: 0.048, geo: peonyInnerGeo },
+            { count: 10, tilt: 1.02, r: 0.065, geo: outGeo }
+          ];
+          rings.forEach((ring, ri) => {
+            for (let i = 0; i < ring.count; i++) {
+              const a = (i / ring.count) * Math.PI * 2 + ri * 0.42;
+              const h = new THREE.Group();
+              h.rotation.y = a;
+              const p = new THREE.Mesh(ring.geo, mat);
+              p.position.z = ring.r;
+              p.rotation.x = ring.tilt;
+              p.castShadow = !isSoftwareGl;
+              h.add(p);
+              head.add(h);
+            }
+          });
+          return g;
+        }
+
+        function createDaisy() {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(stemGeo, stemMat));
+          const head = new THREE.Group();
+          head.position.y = 1.42;
+          g.add(head);
+          head.add(new THREE.Mesh(daisyDiscGeo, daisyCenterMat));
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            const h = new THREE.Group();
+            h.rotation.y = a;
+            const p = new THREE.Mesh(daisyPetalGeo, daisyPetalMat);
+            p.position.z = 0.068;
+            p.rotation.x = 1.38 + (i % 2) * 0.08;
+            h.add(p);
+            head.add(h);
+          }
+          return g;
+        }
+
+        function createLavender() {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(tallStemGeo, stemMat));
+          const count = 18;
+          for (let i = 0; i < count; i++) {
+            const t = i / (count - 1);
+            const y = 1.24 + t * 0.44;
+            const a = i * 2.399;
+            const rad = 0.032 * (1 - t * 0.55);
+            const bud = new THREE.Mesh(lavFloretGeo, lavenderMat);
+            bud.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+            bud.rotation.set(Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4);
+            g.add(bud);
+          }
+          return g;
+        }
+
+        const peonySpots = [
+          { r: 0.05, a: 0.2, h: 0.16, tilt: 0.05, coral: false },
+          { r: 0.28, a: 0.9, h: 0.08, tilt: 0.26, coral: true },
+          { r: 0.30, a: 2.3, h: 0.10, tilt: 0.28, coral: false },
+          { r: 0.29, a: 3.7, h: 0.06, tilt: 0.29, coral: true },
+          { r: 0.31, a: 5.0, h: 0.09, tilt: 0.27, coral: false },
+          { r: 0.44, a: 5.9, h: -0.02, tilt: 0.38, coral: true }
+        ];
+        peonySpots.forEach((cfg, idx) => {
+          const p = createPeony(cfg.coral);
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.28 + cfg.h, 0);
+          pivot.rotation.y = cfg.a;
+          p.rotation.x = cfg.tilt;
+          p.position.z = cfg.r * 0.34;
+          pivot.add(p);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(cfg.a), 0.16, Math.cos(cfg.a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(cfg.a), 0, -Math.sin(cfg.a)),
+            spreadAngle: 0.78 + (idx % 2) * 0.12,
+            spreadDist: 1.05
+          });
+          root.add(pivot);
+        });
+
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2 + 0.45;
+          const d = createDaisy();
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.24, 0);
+          pivot.rotation.y = a;
+          d.rotation.x = 0.36 + (i % 2) * 0.09;
+          d.position.z = 0.14;
+          pivot.add(d);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), 0.12, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.85,
+            spreadDist: 1.1
+          });
+          root.add(pivot);
+        }
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.15;
+          const lav = createLavender();
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.22, 0);
+          pivot.rotation.y = a;
+          lav.rotation.x = 0.24 + (i % 3) * 0.08;
+          lav.position.z = 0.10;
+          pivot.add(lav);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), 0.2, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.76,
+            spreadDist: 1.05
+          });
+          root.add(pivot);
+        }
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.35;
+          const leafPivot = new THREE.Group();
+          leafPivot.position.set(0, 0.88, 0);
+          leafPivot.rotation.y = a;
+          const leaf = new THREE.Mesh(leafGeo, leafMat);
+          leaf.rotation.x = 0.56;
+          leaf.position.z = 0.25;
+          leafPivot.add(leaf);
+          root.userData.bloomParts.push({
+            obj: leafPivot,
+            basePos: leafPivot.position.clone(),
+            baseRot: leafPivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), -0.05, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.9,
+            spreadDist: 1.0
+          });
+          root.add(leafPivot);
+        }
+
+        const vellumMat = new THREE.MeshPhysicalMaterial({
+          color: 0xf7eef7,
+          roughness: 0.34,
+          metalness: 0.04,
+          sheen: 0.6,
+          sheenColor: new THREE.Color(0xffffff),
+          transparent: true,
+          opacity: 0.74,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const vellumInnerMat = new THREE.MeshStandardMaterial({
+          color: 0xe9dcef,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide
+        });
+        const goldRibbonMat = new THREE.MeshPhysicalMaterial({
+          color: 0xe6be62,
+          metalness: 0.92,
+          roughness: 0.18,
+          clearcoat: 0.4,
+          anisotropy: 0.75
+        });
+        root.userData.fadeMaterials.push(vellumMat, vellumInnerMat, goldRibbonMat);
+
+        const wrapGeo = createSculptedWrapCone(0.20, 0.82, 1.52, 0.28);
+        const outerVellum = new THREE.Mesh(wrapGeo, vellumMat);
+        outerVellum.position.y = 0.44;
+        outerVellum.renderOrder = 3;
+        root.add(outerVellum);
+        root.userData.wrapGroup = outerVellum;
+
+        const innerVellum = new THREE.Mesh(createSculptedWrapCone(0.18, 0.76, 1.40, 0.22), vellumInnerMat);
+        innerVellum.position.y = 0.50;
+        innerVellum.rotation.y = 0.7;
+        root.add(innerVellum);
+        root.userData.innerWrap = innerVellum;
+
+        const goldBow = createRibbonBowGroup(goldRibbonMat, 1.08);
+        goldBow.position.set(0, 0.32, 0);
+        root.add(goldBow);
+        root.userData.bow = goldBow;
+
+        // 3D Closed Love Letter 2 tucked neatly into Bouquet 2
+        const letter3D = build3DLoveLetter(1, root.userData.fadeMaterials);
+        letter3D.position.set(0.24, 1.18, 0.62);
+        letter3D.rotation.set(-0.22, 0.18, -0.06);
+        letter3D.userData.basePos = letter3D.position.clone();
+        letter3D.userData.baseRot = letter3D.rotation.clone();
+        root.add(letter3D);
+        root.userData.letter3D = letter3D;
+
+        return root;
+      }
+
+      // =======================================================================
+      // BOUQUET 3: GRAND LUXURY ROSES, LILIES, EUCALYPTUS + 3D LETTER 3
+      // =======================================================================
+      function buildBouquet3() {
+        const root = new THREE.Group();
+        root.userData.bloomParts = [];
+        root.userData.fadeMaterials = [];
+
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b6143, roughness: 0.62 });
+        const eucStemMat = new THREE.MeshStandardMaterial({ color: 0x5d6e5e, roughness: 0.7 });
+        const eucLeafMat = new THREE.MeshPhysicalMaterial({
+          color: 0x7ea18f, roughness: 0.64, sheen: 0.4, sheenColor: new THREE.Color(0xc5ddd0), side: THREE.DoubleSide
+        });
+        const roseCrimsonMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.48, sheen: 0.95, sheenColor: new THREE.Color(0xff7890), sheenRoughness: 0.5, side: THREE.DoubleSide
+        });
+        const roseBlushMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.42, sheen: 0.85, sheenColor: new THREE.Color(0xffe5ea), sheenRoughness: 0.45, side: THREE.DoubleSide
+        });
+        const lilyMat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true, roughness: 0.34, sheen: 0.55, sheenColor: new THREE.Color(0xfff4f8), side: THREE.DoubleSide
+        });
+        const antherMat = new THREE.MeshStandardMaterial({ color: 0xd98a2b, roughness: 0.55 });
+        const filamentMat = new THREE.MeshStandardMaterial({ color: 0xdce4b8, roughness: 0.5 });
+
+        const roseInnerGeo = createPetalGeometry({
+          width: 0.16, height: 0.24, cup: 0.08, arch: -0.02, tipCurl: 0.05, ruffle: 0.014, taperTip: 0.72,
+          baseColor: 0x5c0617, tipColor: 0xb61535, segU: 6, segV: 8
+        });
+        const roseOuterGeo = createPetalGeometry({
+          width: 0.25, height: 0.28, cup: 0.075, arch: 0.12, tipCurl: 0.11, ruffle: 0.022, taperTip: 0.78,
+          baseColor: 0x720a1f, tipColor: 0xd22245, segU: 7, segV: 9
+        });
+        const blushInnerGeo = createPetalGeometry({
+          width: 0.16, height: 0.24, cup: 0.08, arch: -0.02, tipCurl: 0.05, ruffle: 0.014, taperTip: 0.72,
+          baseColor: 0xe6a8b2, tipColor: 0xffeef1, segU: 6, segV: 8
+        });
+        const blushOuterGeo = createPetalGeometry({
+          width: 0.25, height: 0.28, cup: 0.075, arch: 0.12, tipCurl: 0.11, ruffle: 0.022, taperTip: 0.78,
+          baseColor: 0xebb6bf, tipColor: 0xfff5f6, segU: 7, segV: 9
+        });
+        const lilyPetalGeo = createPetalGeometry({
+          width: 0.20, height: 0.52, cup: 0.045, arch: 0.22, tipCurl: 0.16, ruffle: 0.012, taperTip: 0.24,
+          baseColor: 0xd96083, tipColor: 0xfff6f9, segU: 6, segV: 10
+        });
+        const eucCoinGeo = new THREE.CircleGeometry(0.085, 14);
+        eucCoinGeo.scale(1, 1.12, 1);
+
+        const stemGeo = createStemGeometry(1.48, 0.07, 0.020);
+        const eucBranchGeo = createStemGeometry(1.75, 0.14, 0.012);
+        const antherGeo = new THREE.CapsuleGeometry(0.012, 0.036, 4, 6);
+        const filamentGeo = new THREE.CylinderGeometry(0.005, 0.007, 0.26, 5);
+
+        root.userData.fadeMaterials.push(
+          stemMat, eucStemMat, eucLeafMat, roseCrimsonMat, roseBlushMat, lilyMat, antherMat, filamentMat
+        );
+
+        function createRose(isBlush) {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(stemGeo, stemMat));
+          const head = new THREE.Group();
+          head.position.y = 1.44;
+          g.add(head);
+
+          const mat = isBlush ? roseBlushMat : roseCrimsonMat;
+          const inGeo = isBlush ? blushInnerGeo : roseInnerGeo;
+          const outGeo = isBlush ? blushOuterGeo : roseOuterGeo;
+
+          const total = 20;
+          for (let i = 0; i < total; i++) {
+            const t = i / (total - 1);
+            const a = i * 2.39996;
+            const h = new THREE.Group();
+            h.rotation.y = a;
+            const geo = t < 0.45 ? inGeo : outGeo;
+            const p = new THREE.Mesh(geo, mat);
+            p.position.z = 0.018 + t * 0.055;
+            p.position.y = -t * 0.025;
+            p.rotation.x = 0.14 + t * 0.92;
+            p.scale.setScalar(0.75 + t * 0.36);
+            p.castShadow = !isSoftwareGl;
+            h.add(p);
+            head.add(h);
+          }
+          return g;
+        }
+
+        function createLily() {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(stemGeo, stemMat));
+          const head = new THREE.Group();
+          head.position.y = 1.46;
+          g.add(head);
+
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const h = new THREE.Group();
+            h.rotation.y = a;
+            const p = new THREE.Mesh(lilyPetalGeo, lilyMat);
+            p.position.z = 0.025 + (i % 2) * 0.012;
+            p.rotation.x = 0.56 + (i % 2) * 0.12;
+            p.castShadow = !isSoftwareGl;
+            h.add(p);
+            head.add(h);
+          }
+
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + 0.3;
+            const st = new THREE.Group();
+            st.rotation.y = a;
+            const fil = new THREE.Mesh(filamentGeo, filamentMat);
+            fil.position.set(0, 0.13, 0.035);
+            fil.rotation.x = 0.28;
+            st.add(fil);
+            const ant = new THREE.Mesh(antherGeo, antherMat);
+            ant.position.set(0, 0.25, 0.075);
+            ant.rotation.z = Math.PI / 2;
+            st.add(ant);
+            head.add(st);
+          }
+          return g;
+        }
+
+        function createEucalyptus() {
+          const g = new THREE.Group();
+          g.add(new THREE.Mesh(eucBranchGeo, eucStemMat));
+          for (let i = 0; i < 7; i++) {
+            const y = 0.96 + i * 0.12;
+            const scale = 1.0 - i * 0.08;
+            [-1, 1].forEach((side) => {
+              const leaf = new THREE.Mesh(eucCoinGeo, eucLeafMat);
+              leaf.position.set(side * 0.065, y, (i % 2 === 0 ? 1 : -1) * 0.015);
+              leaf.rotation.set(0.35 * side, 0.5 * side, -0.45 * side);
+              leaf.scale.setScalar(scale);
+              g.add(leaf);
+            });
+          }
+          return g;
+        }
+
+        const roseSpots = [
+          { r: 0.02, a: 0.1, h: 0.22, tilt: 0.04, blush: false },
+          { r: 0.26, a: 0.7, h: 0.13, tilt: 0.22, blush: true },
+          { r: 0.27, a: 2.0, h: 0.14, tilt: 0.24, blush: false },
+          { r: 0.27, a: 3.3, h: 0.12, tilt: 0.23, blush: true },
+          { r: 0.28, a: 4.6, h: 0.13, tilt: 0.25, blush: false },
+          { r: 0.26, a: 5.7, h: 0.14, tilt: 0.22, blush: true },
+          { r: 0.46, a: 0.3, h: 0.0, tilt: 0.40, blush: false },
+          { r: 0.47, a: 2.4, h: -0.02, tilt: 0.42, blush: true },
+          { r: 0.46, a: 4.3, h: -0.01, tilt: 0.41, blush: false }
+        ];
+        roseSpots.forEach((cfg, idx) => {
+          const rose = createRose(cfg.blush);
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.28 + cfg.h, 0);
+          pivot.rotation.y = cfg.a;
+          rose.rotation.x = cfg.tilt;
+          rose.position.z = cfg.r * 0.35;
+          pivot.add(rose);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(cfg.a), 0.15, Math.cos(cfg.a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(cfg.a), 0, -Math.sin(cfg.a)),
+            spreadAngle: 0.75 + (idx % 2) * 0.14,
+            spreadDist: 1.05
+          });
+          root.add(pivot);
+        });
+
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.95;
+          const lily = createLily();
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.25, 0);
+          pivot.rotation.y = a;
+          lily.rotation.x = 0.38;
+          lily.position.z = 0.16;
+          pivot.add(lily);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), 0.12, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.85,
+            spreadDist: 1.1
+          });
+          root.add(pivot);
+        }
+
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.22;
+          const euc = createEucalyptus();
+          const pivot = new THREE.Group();
+          pivot.position.set(0, 0.22, 0);
+          pivot.rotation.y = a;
+          euc.rotation.x = 0.34 + (i % 2) * 0.08;
+          euc.position.z = 0.14;
+          pivot.add(euc);
+          root.userData.bloomParts.push({
+            obj: pivot,
+            basePos: pivot.position.clone(),
+            baseRot: pivot.rotation.clone(),
+            outDir: new THREE.Vector3(Math.sin(a), 0.14, Math.cos(a)).normalize(),
+            rotAxis: new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)),
+            spreadAngle: 0.82,
+            spreadDist: 1.05
+          });
+          root.add(pivot);
+        }
+
+        const velvetMat = new THREE.MeshPhysicalMaterial({
+          map: velvetTex,
+          roughness: 0.78,
+          metalness: 0.06,
+          sheen: 1.0,
+          sheenColor: new THREE.Color(0x9a2141),
+          sheenRoughness: 0.55,
+          side: THREE.DoubleSide
+        });
+        const goldLiningMat = new THREE.MeshPhysicalMaterial({
+          color: 0xebd19b,
+          roughness: 0.35,
+          metalness: 0.55,
+          side: THREE.DoubleSide
+        });
+        const luxuryGoldRibbonMat = new THREE.MeshPhysicalMaterial({
+          color: 0xe6bf64,
+          metalness: 0.94,
+          roughness: 0.16,
+          clearcoat: 0.45,
+          anisotropy: 0.85
+        });
+        root.userData.fadeMaterials.push(velvetMat, goldLiningMat, luxuryGoldRibbonMat);
+
+        const wrapGeo = createSculptedWrapCone(0.22, 0.90, 1.58, 0.30);
+        const velvetWrap = new THREE.Mesh(wrapGeo, velvetMat);
+        velvetWrap.position.y = 0.44;
+        velvetWrap.castShadow = !isSoftwareGl;
+        velvetWrap.receiveShadow = true;
+        root.add(velvetWrap);
+        root.userData.wrapGroup = velvetWrap;
+
+        const goldTissue = new THREE.Mesh(createSculptedWrapCone(0.20, 0.84, 1.48, 0.24), goldLiningMat);
+        goldTissue.position.y = 0.53;
+        goldTissue.rotation.y = 0.9;
+        root.add(goldTissue);
+        root.userData.innerWrap = goldTissue;
+
+        const luxuryBow = createRibbonBowGroup(luxuryGoldRibbonMat, 1.14);
+        luxuryBow.position.set(0, 0.34, 0);
+        root.add(luxuryBow);
+        root.userData.bow = luxuryBow;
+
+        // 3D Closed Love Letter 3 tucked neatly into Bouquet 3
+        const letter3D = build3DLoveLetter(2, root.userData.fadeMaterials);
+        letter3D.position.set(0.26, 1.20, 0.66);
+        letter3D.rotation.set(-0.22, 0.18, -0.06);
+        letter3D.userData.basePos = letter3D.position.clone();
+        letter3D.userData.baseRot = letter3D.rotation.clone();
+        root.add(letter3D);
+        root.userData.letter3D = letter3D;
+
+        const sparkCount = 95;
+        const sparkPos = new Float32Array(sparkCount * 3);
+        const sparkSeeds = [];
+        for (let i = 0; i < sparkCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 0.55 + Math.random() * 1.15;
+          const y = 0.5 + Math.random() * 1.95;
+          sparkPos[i * 3] = Math.cos(ang) * rad;
+          sparkPos[i * 3 + 1] = y;
+          sparkPos[i * 3 + 2] = Math.sin(ang) * rad;
+          sparkSeeds.push({ ang, rad, y, speed: 0.22 + Math.random() * 0.35, bob: Math.random() * Math.PI * 2 });
+        }
+        const sparkGeo = new THREE.BufferGeometry();
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+        const sparkMat = new THREE.PointsMaterial({
+          map: glowTex,
+          color: 0xffd77a,
+          size: 0.14,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sparks = new THREE.Points(sparkGeo, sparkMat);
+        root.add(sparks);
+        root.userData.fadeMaterials.push(sparkMat);
+        root.userData.sparks = sparks;
+        root.userData.sparkSeeds = sparkSeeds;
+
+        return root;
+      }
+
+      // =======================================================================
+      // NESTED BOUQUET STAGE ASSEMBLY
+      // =======================================================================
+      const bouquetContainer = new THREE.Group();
+      scene.add(bouquetContainer);
+
+      const bouquet1 = buildBouquet1();
+      const bouquet2 = buildBouquet2();
+      const bouquet3 = buildBouquet3();
+
+      const NEST_HEART_Y = 1.38;
+      bouquet2.scale.setScalar(0.05);
+      bouquet2.position.set(0, NEST_HEART_Y, 0);
+      bouquet2.visible = false;
+
+      bouquet3.scale.setScalar(0.05);
+      bouquet3.position.set(0, NEST_HEART_Y, 0);
+      bouquet3.visible = false;
+
+      bouquetContainer.add(bouquet1, bouquet2, bouquet3);
+      const bouquets = [bouquet1, bouquet2, bouquet3];
+
+      // =======================================================================
+      // 5 CIRCULAR-ORBITING 3D POLAROID PHOTOS + ZOOM SHOWCASE FOR SAYALI
+      // =======================================================================
+      const loadedImageCache = new Map();
+      const photoZoomBackdropEl = document.getElementById('photo-zoom-backdrop');
+      const zoomPolaroidCardEl = document.getElementById('zoom-polaroid-card');
+      const zoomPhotoCanvasEl = document.getElementById('zoom-photo-canvas');
+      const zoomPhotoCaptionEl = document.getElementById('zoom-photo-caption');
+      const zoomPhotoBtnEl = document.getElementById('zoom-photo-btn');
+
+      let photoViewerOpen = false;
+      let photoSequence = [0, 1, 2, 3, 4];
+      let photoSequenceStep = 0;
+
+      function drawImageIntoRect(ctx, cachedImg, rotationDeg, x, y, w, h) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.fillStyle = '#1d111d';
+        ctx.fillRect(x, y, w, h);
+
+        if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+          const rot = ((rotationDeg || 0) % 360) * (Math.PI / 180);
+          const swapDims = (Math.abs(rotationDeg || 0) % 180) === 90;
+          const srcW = swapDims ? cachedImg.naturalHeight : cachedImg.naturalWidth;
+          const srcH = swapDims ? cachedImg.naturalWidth : cachedImg.naturalHeight;
+
+          const scale = Math.max(w / srcW, h / srcH);
+          const drawW = cachedImg.naturalWidth * scale;
+          const drawH = cachedImg.naturalHeight * scale;
+
+          ctx.translate(x + w / 2, y + h / 2);
+          ctx.rotate(rot);
+          ctx.drawImage(cachedImg, -drawW / 2, -drawH / 2, drawW, drawH);
+        }
+        ctx.restore();
+      }
+
+      function drawPolaroidFace(photoIdx) {
+        const present = photoPresents[photoIdx];
+        if (!present) return;
+        const canvas = present.userData.canvas;
+        const tex = present.userData.texture;
+        const ctx = canvas.getContext('2d');
+        const entry = PRESENT_PHOTOS[photoIdx] || PRESENT_PHOTOS[0];
+        const W = canvas.width;
+        const H = canvas.height;
+
+        // Warm cream linen Polaroid frame (no buttons under photos)
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#fcf6eb');
+        bgGrad.addColorStop(1, '#efe2cc');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(212, 168, 92, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+
+        const padX = 34;
+        const padTop = 34;
+        const imgW = W - padX * 2;
+        const imgH = 446;
+
+        const cachedImg = entry.src ? loadedImageCache.get(entry.src) : null;
+        drawImageIntoRect(ctx, cachedImg, entry.rotation, padX, padTop, imgW, imgH);
+
+        ctx.fillStyle = '#3a2220';
+        ctx.font = 'italic 600 32px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(entry.caption, W / 2, padTop + imgH + 74);
+
+        tex.needsUpdate = true;
+      }
+
+      function renderZoomedPhoto() {
+        const activePhotoIdx = photoSequence[photoSequenceStep];
+        const entry = PRESENT_PHOTOS[activePhotoIdx] || PRESENT_PHOTOS[0];
+        const cachedImg = entry.src ? loadedImageCache.get(entry.src) : null;
+
+        const ctx = zoomPhotoCanvasEl.getContext('2d');
+        drawImageIntoRect(ctx, cachedImg, entry.rotation, 0, 0, zoomPhotoCanvasEl.width, zoomPhotoCanvasEl.height);
+
+        zoomPhotoCaptionEl.textContent = entry.caption;
+        zoomPhotoBtnEl.textContent = photoSequenceStep === PRESENT_PHOTOS.length - 1
+          ? 'Look at the Bouquet'
+          : 'Next';
+      }
+
+      function openPhotoZoom(startIdx) {
+        if (isTransitioning || letterOpen || photoViewerOpen) return;
+        photoViewerOpen = true;
+        controls.enabled = false;
+        envelopeCalloutEl.classList.add('is-hidden');
+
+        photoSequence = PRESENT_PHOTOS.map((_, offset) => (startIdx + offset) % PRESENT_PHOTOS.length);
+        photoSequenceStep = 0;
+
+        renderZoomedPhoto();
+        audio.playLetterOpen();
+        photoZoomBackdropEl.classList.add('is-open');
+        photoZoomBackdropEl.setAttribute('aria-hidden', 'false');
+      }
+
+      function closePhotoZoom() {
+        if (!photoViewerOpen) return;
+        photoViewerOpen = false;
+        photoZoomBackdropEl.classList.remove('is-open');
+        photoZoomBackdropEl.setAttribute('aria-hidden', 'true');
+        if (!isTransitioning && !letterOpen) {
+          controls.enabled = true;
+        }
+      }
+
+      function advancePhotoZoom() {
+        if (!photoViewerOpen) return;
+        if (photoSequenceStep < PRESENT_PHOTOS.length - 1) {
+          photoSequenceStep += 1;
+          audio.playLetterOpen();
+          zoomPolaroidCardEl.classList.add('is-switching');
+          window.setTimeout(() => {
+            renderZoomedPhoto();
+            zoomPolaroidCardEl.classList.remove('is-switching');
+          }, 120);
+        } else {
+          audio.playLetterOpen();
+          closePhotoZoom();
+        }
+      }
+
+      zoomPhotoBtnEl.addEventListener('click', advancePhotoZoom);
+      photoZoomBackdropEl.addEventListener('click', (e) => {
+        if (e.target === photoZoomBackdropEl) {
+          closePhotoZoom();
+        }
+      });
+
+      function buildSinglePolaroidPresent(photoIdx) {
+        const g = new THREE.Group();
+        const FW = 0.86;
+        const FH = 1.03;
+        const FD = 0.028;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 612;
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = maxAniso;
+
+        const frameMat = new THREE.MeshPhysicalMaterial({
+          color: 0xf7efe0,
+          roughness: 0.45,
+          metalness: 0.04,
+          clearcoat: 0.25
+        });
+        const faceMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.42,
+          metalness: 0.02
+        });
+        const backMat = new THREE.MeshPhysicalMaterial({
+          color: 0x4b0d1f,
+          roughness: 0.72,
+          sheen: 0.9,
+          sheenColor: new THREE.Color(0xe4c06d)
+        });
+        const giftRibbonMat = new THREE.MeshPhysicalMaterial({
+          color: 0xe6bf64,
+          metalness: 0.9,
+          roughness: 0.2,
+          clearcoat: 0.45
+        });
+
+        const frameBox = new THREE.Mesh(new THREE.BoxGeometry(FW, FH, FD), frameMat);
+        frameBox.castShadow = !isSoftwareGl;
+        g.add(frameBox);
+
+        const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(FW * 0.98, FH * 0.98), faceMat);
+        frontFace.position.z = FD / 2 + 0.002;
+        g.add(frontFace);
+
+        const backFace = new THREE.Mesh(new THREE.PlaneGeometry(FW * 0.96, FH * 0.96), backMat);
+        backFace.position.z = -FD / 2 - 0.002;
+        backFace.rotation.y = Math.PI;
+        g.add(backFace);
+
+        const miniBow = createRibbonBowGroup(giftRibbonMat, 0.40);
+        miniBow.position.set(FW * 0.34, FH * 0.46, FD * 0.35);
+        miniBow.rotation.z = -0.35;
+        g.add(miniBow);
+
+        const hitBox = new THREE.Mesh(
+          new THREE.BoxGeometry(FW * 1.18, FH * 1.18, 0.16),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitBox.userData.photoIdx = photoIdx;
+        g.add(hitBox);
+
+        g.userData = {
+          photoIdx,
+          canvas,
+          texture: tex,
+          phase: photoIdx * 1.25
+        };
+        return g;
+      }
+
+      photoPresents = PRESENT_PHOTOS.map((entry, idx) => {
+        const p = buildSinglePolaroidPresent(idx);
+        scene.add(p);
+        if (entry.src && !loadedImageCache.has(entry.src)) {
+          const img = new Image();
+          img.onload = () => {
+            drawPolaroidFace(idx);
+            if (photoViewerOpen && photoSequence[photoSequenceStep] === idx) {
+              renderZoomedPhoto();
+            }
+          };
+          img.src = entry.src;
+          loadedImageCache.set(entry.src, img);
+        }
+        drawPolaroidFace(idx);
+        return p;
+      });
+
+      // =======================================================================
+      // AMBIENT FLOATING 3D PETALS & BOKEH MOTES
+      // =======================================================================
+      const PETAL_COUNT = 44;
+      const ambientPetalGeo = createPetalGeometry({
+        width: 0.11, height: 0.15, cup: 0.03, arch: 0.04, tipCurl: 0.02, taperTip: 0.55,
+        baseColor: 0xffd8e4, tipColor: 0xf7a2bb, segU: 4, segV: 5
+      });
+      const ambientPetalMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      });
+      const instancedPetals = new THREE.InstancedMesh(ambientPetalGeo, ambientPetalMat, PETAL_COUNT);
+      instancedPetals.frustumCulled = false;
+
+      const petalData = [];
+      const dummy = new THREE.Object3D();
+      const tintColor = new THREE.Color();
+      const paletteHex = [0xffc4d6, 0xfff0f4, 0xe8b5ce, 0xf6a4b6, 0xffe0b5];
+
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 1.4 + Math.random() * 3.8;
+        const y = -1.4 + Math.random() * 5.2;
+        petalData.push({
+          ang,
+          rad,
+          y,
+          speedY: 0.16 + Math.random() * 0.24,
+          spin: (Math.random() - 0.5) * 1.4,
+          swayPhase: Math.random() * Math.PI * 2,
+          scale: 0.7 + Math.random() * 0.85
+        });
+        tintColor.setHex(paletteHex[i % paletteHex.length]);
+        instancedPetals.setColorAt(i, tintColor);
+      }
+      instancedPetals.instanceColor.needsUpdate = true;
+      scene.add(instancedPetals);
+
+      const DUST_COUNT = 120;
+      const dustPos = new Float32Array(DUST_COUNT * 3);
+      for (let i = 0; i < DUST_COUNT; i++) {
+        dustPos[i * 3] = (Math.random() - 0.5) * 10;
+        dustPos[i * 3 + 1] = -1.2 + Math.random() * 5.8;
+        dustPos[i * 3 + 2] = (Math.random() - 0.5) * 9;
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      const dustMat = new THREE.PointsMaterial({
+        map: glowTex,
+        color: 0xffe4ec,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      scene.add(new THREE.Points(dustGeo, dustMat));
+
+      // =======================================================================
+      // 3D LETTER INTERACTION, RAYCASTING & NESTED TRANSITIONS
+      // =======================================================================
+      let currentStage = 0;
+      let letterOpen = false;
+      let envelopeTargetOpen = 0; // 0 = closed 3D envelope, 1 = opened 3D flap + risen sheet
+      let isHovered = false;
+      let isTransitioning = false;
+      let transitionClock = 0;
+      let transitionFrom = 0;
+      let transitionTo = 1;
+      const TRANSITION_DURATION = prefersReducedMotion ? 0.45 : 1.95;
+
+      const startCamPos = new THREE.Vector3();
+      const startTarget = new THREE.Vector3();
+
+      function resetBouquetGeometry(b) {
+        b.scale.setScalar(1);
+        b.position.set(0, 0, 0);
+        b.rotation.set(0, 0, 0);
+        if (b.userData.wrapGroup) {
+          b.userData.wrapGroup.scale.setScalar(1);
+          b.userData.wrapGroup.position.set(0, 0.44, 0);
+        }
+        if (b.userData.innerWrap) {
+          b.userData.innerWrap.scale.setScalar(1);
+          b.userData.innerWrap.position.set(0, 0.53, 0);
+        }
+        if (b.userData.bow) {
+          b.userData.bow.scale.setScalar(1);
+          b.userData.bow.position.set(0, 0.32, 0);
+        }
+        if (b.userData.letter3D) {
+          const l = b.userData.letter3D;
+          l.position.copy(l.userData.basePos);
+          l.rotation.copy(l.userData.baseRot);
+          l.scale.setScalar(1);
+          l.userData.openAmount = 0;
+          l.userData.flapPivot.rotation.x = 0;
+          l.userData.innerSheet.position.y = 0;
+        }
+        if (b.userData.bloomParts) {
+          b.userData.bloomParts.forEach((part) => {
+            part.obj.position.copy(part.basePos);
+            part.obj.rotation.copy(part.baseRot);
+          });
+        }
+        if (b.userData.fadeMaterials) {
+          b.userData.fadeMaterials.forEach((mat) => {
+            if (mat.userData.origOpacity === undefined) {
+              mat.userData.origOpacity = mat.opacity;
+              mat.userData.origTransparent = mat.transparent;
+            }
+            mat.opacity = mat.userData.origOpacity;
+            mat.transparent = mat.userData.origTransparent;
+          });
+        }
+      }
+
+      function applyBloomOutProgress(b, p) {
+        const ease = 1 - Math.pow(1 - p, 3);
+        const scale = 1 + ease * 1.45;
+        b.scale.setScalar(scale);
+
+        if (b.userData.wrapGroup) {
+          b.userData.wrapGroup.scale.set(1 + ease * 0.9, 1, 1 + ease * 0.9);
+          b.userData.wrapGroup.position.y = 0.44 - ease * 0.65;
+        }
+        if (b.userData.innerWrap) {
+          b.userData.innerWrap.scale.set(1 + ease * 0.95, 1, 1 + ease * 0.95);
+          b.userData.innerWrap.position.y = 0.53 - ease * 0.65;
+        }
+        if (b.userData.bow) {
+          b.userData.bow.position.y = 0.32 - ease * 0.9;
+          b.userData.bow.scale.setScalar(Math.max(0.01, 1 - ease * 0.5));
+        }
+        if (b.userData.letter3D) {
+          const l = b.userData.letter3D;
+          l.position.x = l.userData.basePos.x + ease * 0.9;
+          l.position.z = l.userData.basePos.z + ease * 0.8;
+          l.scale.setScalar(Math.max(0.01, 1 - ease * 0.45));
+        }
+
+        if (b.userData.bloomParts) {
+          b.userData.bloomParts.forEach((part) => {
+            part.obj.position.copy(part.basePos).addScaledVector(part.outDir, ease * part.spreadDist);
+            part.obj.rotation.copy(part.baseRot);
+            part.obj.rotateOnAxis(part.rotAxis, ease * part.spreadAngle);
+          });
+        }
+
+        const fade = p < 0.42 ? 1.0 : Math.max(0, 1 - (p - 0.42) / 0.52);
+        if (b.userData.fadeMaterials) {
+          b.userData.fadeMaterials.forEach((mat) => {
+            const origOp = mat.userData.origOpacity ?? 1;
+            mat.transparent = true;
+            mat.opacity = origOp * fade;
+          });
+        }
+      }
+
+      function openCurrentLetter() {
+        if (isTransitioning || letterOpen) return;
+        letterOpen = true;
+        envelopeTargetOpen = 1;
+        controls.enabled = false;
+        audio.playLetterOpen();
+        envelopeCalloutEl.classList.add('is-hidden');
+
+        buildOpenedLetterCard(currentStage, {
+          onAdvance: () => {
+            if (currentStage < 2) {
+              startTransition(currentStage + 1);
+            } else {
+              startTransition(0);
+            }
+          },
+          onFold: () => {
+            foldCurrentLetter();
+          }
+        });
+
+        letterBackdropEl.classList.add('is-open');
+        letterBackdropEl.setAttribute('aria-hidden', 'false');
+      }
+
+      function foldCurrentLetter() {
+        if (!letterOpen) return;
+        letterOpen = false;
+        envelopeTargetOpen = 0;
+        const activeCard = cardMountEl.querySelector('.message-card');
+        if (activeCard) {
+          activeCard.classList.remove('is-visible');
+        }
+        letterBackdropEl.classList.remove('is-open');
+        letterBackdropEl.setAttribute('aria-hidden', 'true');
+        if (!isTransitioning) {
+          controls.enabled = true;
+        }
+      }
+
+      function startTransition(nextStage) {
+        if (isTransitioning) return;
+        foldCurrentLetter();
+        isTransitioning = true;
+        transitionClock = 0;
+        transitionFrom = currentStage;
+        transitionTo = nextStage;
+        controls.enabled = false;
+        envelopeCalloutEl.classList.add('is-hidden');
+
+        startCamPos.copy(camera.position);
+        startTarget.copy(controls.target);
+
+        const isReplay = nextStage === 0;
+        audio.playReveal(isReplay ? 2 : transitionFrom);
+
+        if (!isReplay) {
+          const inner = bouquets[nextStage];
+          resetBouquetGeometry(inner);
+          inner.visible = true;
+          inner.scale.setScalar(0.06);
+          inner.position.set(0, NEST_HEART_Y, 0);
+        } else {
+          resetBouquetGeometry(bouquet1);
+          bouquet1.visible = true;
+          bouquet1.scale.setScalar(0.06);
+          bouquet1.position.set(0, NEST_HEART_Y, 0);
+        }
+      }
+
+      // Raycaster for tapping/hovering the 3D Love Letter inside the active bouquet
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      let downX = 0;
+      let downY = 0;
+
+      function updatePointerNDC(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function hitTestActiveEnvelope(clientX, clientY) {
+        const activeBouquet = bouquets[currentStage];
+        if (!activeBouquet || !activeBouquet.userData.letter3D) return false;
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObject(activeBouquet.userData.letter3D, true);
+        return hits.length > 0;
+      }
+
+      function hitTestPhotoPresents(clientX, clientY) {
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(photoPresents, true);
+        if (!hits.length) return -1;
+        const activeBouquet = bouquets[currentStage];
+        if (activeBouquet && activeBouquet.visible) {
+          const bHits = raycaster.intersectObject(activeBouquet, true);
+          if (bHits.length && bHits[0].distance < hits[0].distance) {
+            return -1;
+          }
+        }
+        let obj = hits[0].object;
+        while (obj && obj.userData.photoIdx === undefined) {
+          obj = obj.parent;
+        }
+        return obj && typeof obj.userData.photoIdx === 'number' ? obj.userData.photoIdx : -1;
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (isTransitioning || letterOpen || photoViewerOpen) return;
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist >= 10) return;
+
+        if (hitTestActiveEnvelope(e.clientX, e.clientY)) {
+          openCurrentLetter();
+          return;
+        }
+
+        const hitPhotoIdx = hitTestPhotoPresents(e.clientX, e.clientY);
+        if (hitPhotoIdx >= 0) {
+          openPhotoZoom(hitPhotoIdx);
+        }
+      });
+
+      let lastHoverCheck = 0;
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (isTransitioning || letterOpen || photoViewerOpen) {
+          isHovered = false;
+          renderer.domElement.style.cursor = 'default';
+          return;
+        }
+        const now = performance.now();
+        if (now - lastHoverCheck < 50) return;
+        lastHoverCheck = now;
+        isHovered = hitTestActiveEnvelope(e.clientX, e.clientY);
+        const hoverPhoto = !isHovered && hitTestPhotoPresents(e.clientX, e.clientY) >= 0;
+        renderer.domElement.style.cursor = (isHovered || hoverPhoto) ? 'pointer' : 'grab';
+      });
+
+      envelopeCalloutEl.addEventListener('click', openCurrentLetter);
+      envelopeCalloutEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCurrentLetter();
+        }
+      });
+
+      // Allow tapping dimmed backdrop around the opened letter to fold it back
+      letterBackdropEl.addEventListener('click', (e) => {
+        if (e.target === letterBackdropEl) {
+          foldCurrentLetter();
+        }
+      });
+
+      window.addEventListener('resize', updateCameraProjection);
+
+      // Initialize Stage 0
+      resetBouquetGeometry(bouquet1);
+      updateCameraProjection();
+      stageIndicatorEl.textContent = STAGE_LABELS[0];
+
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+
+      loadingOverlay.classList.add('is-hidden');
+
+      // =======================================================================
+      // MAIN 60FPS ANIMATION LOOP (WITH SOFTWARE-WEBGL PACING GUARD)
+      // =======================================================================
+      const clock = new THREE.Clock();
+      let frameId = 0;
+
+      function afterDraw(cb) {
+        const gl = renderer.getContext();
+        if (!gl || !gl.fenceSync) {
+          frameId = window.setTimeout(cb, 80);
+          return;
+        }
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      }
+
+      const _camEnterTarget = new THREE.Vector3(0.06, 1.48, 0.72);
+      const _projVec = new THREE.Vector3();
+
+      function tick() {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        currentBgColor.lerp(bgColors[isTransitioning ? transitionTo : currentStage], 1 - Math.exp(-3.2 * dt));
+        scene.fog.color.copy(currentBgColor);
+
+        // Gentle front-facing sway so the tucked 3D love letter stays gracefully presented
+        if (!prefersReducedMotion) {
+          bouquetContainer.rotation.y = Math.sin(elapsed * 0.42) * 0.24;
+          bouquetContainer.rotation.z = Math.sin(elapsed * 0.82) * 0.016;
+          bouquetContainer.position.y = Math.sin(elapsed * 1.25) * 0.025;
+        }
+
+        // All 5 Floating 3D Polaroid Photos revolving in a circular path around the bouquet
+        photoPresents.forEach((present, idx) => {
+          const d = present.userData;
+          const orbitSpeed = prefersReducedMotion ? 0 : 0.28;
+          const angle = (idx / PRESENT_PHOTOS.length) * Math.PI * 2 + elapsed * orbitSpeed;
+          const bobY = prefersReducedMotion ? 0 : Math.sin(elapsed * 1.45 + d.phase) * 0.06;
+
+          present.position.set(
+            Math.cos(angle) * orbitRadiusX,
+            1.56 + Math.sin(angle * 2) * 0.22 + bobY,
+            Math.sin(angle) * orbitRadiusZ
+          );
+          present.scale.setScalar(photoBaseScale);
+
+          // Gently turn each orbiting Polaroid toward the camera so all 5 photos stay clear & clickable
+          const faceAngle = Math.atan2(camera.position.x - present.position.x, camera.position.z - present.position.z);
+          present.rotation.set(
+            -0.04,
+            faceAngle * 0.72,
+            prefersReducedMotion ? 0 : Math.sin(elapsed * 1.1 + d.phase) * 0.03
+          );
+        });
+
+        // Animate active 3D envelope hover lift & flap hinge opening
+        const activeBouquet = bouquets[currentStage];
+        if (!isTransitioning && activeBouquet && activeBouquet.userData.letter3D) {
+          const l = activeBouquet.userData.letter3D;
+          l.userData.openAmount = THREE.MathUtils.damp(l.userData.openAmount, envelopeTargetOpen, 7.5, dt);
+          l.userData.flapPivot.rotation.x = -l.userData.openAmount * 2.25;
+          l.userData.innerSheet.position.y = l.userData.openAmount * 0.20;
+
+          const hoverLift = isHovered && !letterOpen ? 0.045 : 0;
+          const idleBob = !letterOpen && !prefersReducedMotion ? Math.sin(elapsed * 2.4) * 0.012 : 0;
+          l.position.y = THREE.MathUtils.damp(l.position.y, l.userData.basePos.y + hoverLift + idleBob, 8, dt);
+          const targetScale = isHovered && !letterOpen ? 1.07 : 1.0;
+          l.scale.setScalar(THREE.MathUtils.damp(l.scale.x, targetScale, 8, dt));
+
+          // Project 3D anchor for the "Tap to open prize" callout when closed
+          if (!letterOpen && !photoViewerOpen && activeBouquet.visible) {
+            l.userData.labelAnchor.getWorldPosition(_projVec);
+            _projVec.project(camera);
+            if (_projVec.z < 1) {
+              const sx = (_projVec.x * 0.5 + 0.5) * window.innerWidth;
+              const sy = (-_projVec.y * 0.5 + 0.5) * window.innerHeight;
+              envelopeCalloutEl.style.left = `${sx}px`;
+              envelopeCalloutEl.style.top = `${Math.max(76, sy - 6)}px`;
+              envelopeCalloutEl.classList.remove('is-hidden');
+            } else {
+              envelopeCalloutEl.classList.add('is-hidden');
+            }
+          } else {
+            envelopeCalloutEl.classList.add('is-hidden');
+          }
+        } else {
+          envelopeCalloutEl.classList.add('is-hidden');
+        }
+
+        // Floating 3D petals
+        for (let i = 0; i < PETAL_COUNT; i++) {
+          const d = petalData[i];
+          if (!prefersReducedMotion) {
+            d.y += d.speedY * dt;
+            if (d.y > 3.9) d.y = -1.4;
+          }
+          const swayX = Math.sin(elapsed * 0.7 + d.swayPhase) * 0.24;
+          const swayZ = Math.cos(elapsed * 0.6 + d.swayPhase) * 0.24;
+          dummy.position.set(
+            Math.cos(d.ang + elapsed * 0.06) * d.rad + swayX,
+            d.y,
+            Math.sin(d.ang + elapsed * 0.06) * d.rad + swayZ
+          );
+          dummy.rotation.set(
+            elapsed * d.spin + i,
+            elapsed * 0.5 + d.ang,
+            Math.sin(elapsed + i) * 0.6
+          );
+          dummy.scale.setScalar(d.scale);
+          dummy.updateMatrix();
+          instancedPetals.setMatrixAt(i, dummy.matrix);
+        }
+        instancedPetals.instanceMatrix.needsUpdate = true;
+
+        // Bouquet 3 golden particles
+        if (bouquet3.visible && bouquet3.userData.sparks) {
+          const sp = bouquet3.userData.sparks.geometry.attributes.position;
+          const seeds = bouquet3.userData.sparkSeeds;
+          for (let i = 0; i < seeds.length; i++) {
+            const s = seeds[i];
+            const a = s.ang + elapsed * s.speed;
+            const y = s.y + Math.sin(elapsed * 1.4 + s.bob) * 0.12;
+            sp.setXYZ(i, Math.cos(a) * s.rad, y, Math.sin(a) * s.rad);
+          }
+          sp.needsUpdate = true;
+        }
+
+        // Nested Bloom + Camera Push Transition
+        if (isTransitioning) {
+          transitionClock += dt;
+          const t = Math.min(transitionClock / TRANSITION_DURATION, 1);
+          const outer = bouquets[transitionFrom];
+          const inner = bouquets[transitionTo];
+
+          if (transitionTo !== 0) {
+            applyBloomOutProgress(outer, t);
+            const innerEase = Math.max(0, Math.min(1, (t - 0.16) / 0.76));
+            const sCurve = 1 - Math.pow(1 - innerEase, 3);
+            inner.scale.setScalar(THREE.MathUtils.lerp(0.06, 1.0, sCurve));
+            inner.position.y = THREE.MathUtils.lerp(NEST_HEART_Y, 0, sCurve);
+            inner.rotation.y = (1 - sCurve) * -0.8;
+
+            if (t < 0.45) {
+              const k = 1 - Math.pow(1 - t / 0.45, 2.2);
+              camera.position.lerpVectors(startCamPos, _camEnterTarget, k);
+              controls.target.lerpVectors(startTarget, BASE_TARGET, k);
+            } else {
+              const k = (t - 0.45) / 0.55;
+              const smoothK = k * k * (3 - 2 * k);
+              camera.position.lerpVectors(_camEnterTarget, BASE_CAM_POS, smoothK);
+              controls.target.copy(BASE_TARGET);
+            }
+          } else {
+            applyBloomOutProgress(outer, t);
+            const innerEase = Math.max(0, Math.min(1, (t - 0.18) / 0.75));
+            const sCurve = 1 - Math.pow(1 - innerEase, 3);
+            inner.scale.setScalar(THREE.MathUtils.lerp(0.06, 1.0, sCurve));
+            inner.position.y = THREE.MathUtils.lerp(NEST_HEART_Y, 0, sCurve);
+
+            const camEase = t * t * (3 - 2 * t);
+            camera.position.lerpVectors(startCamPos, BASE_CAM_POS, camEase);
+            controls.target.lerpVectors(startTarget, BASE_TARGET, camEase);
+          }
+
+          if (t >= 1) {
+            isTransitioning = false;
+            outer.visible = false;
+            resetBouquetGeometry(outer);
+            resetBouquetGeometry(inner);
+            inner.visible = true;
+            currentStage = transitionTo;
+            stageIndicatorEl.textContent = STAGE_LABELS[currentStage];
+            controls.enabled = true;
+            controls.update();
+          }
+        } else {
+          controls.update();
+        }
+
+        renderer.render(scene, camera);
+
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+      }
+
+      tick();
+    }
+
+    boot();
+  </script>
+</body>
+</html>

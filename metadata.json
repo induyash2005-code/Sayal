@@ -1,0 +1,6 @@
+{
+  "name": "Nested Bloom 3D",
+  "description": "An interactive 3D nested flower bouquet experience with procedural Three.js blooms, smooth camera transitions, synthesized audio, and bespoke keepsake message cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
