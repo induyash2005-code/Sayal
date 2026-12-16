@@ -795,11 +795,11 @@
 
     // All 5 photos floating together beside the bouquet for Sayali
     const PRESENT_PHOTOS = [
-      { src: "/assets/aistudio/Snapchat-246499060_4ca2ac64.jpg", caption: "For Sayali ✨", rotation: 90 },
-      { src: "/assets/aistudio/1796561507915_ac7856d2.png", caption: "With Your Bouquet 🌸", rotation: 0 },
-      { src: "/assets/aistudio/Snapchat-996367488_d9801568.jpg", caption: "My Favorite Smile ❤️", rotation: 270 },
-      { src: "/assets/aistudio/IMG_20261208_122132_973440d7.png", caption: "Waiting For You 🌷", rotation: 0 },
-      { src: "/assets/aistudio/Screenshot_2026-12-11-17-27-33-350_com.snapchat.android_9a307c8a.jpg", caption: "Always Yours 💐", rotation: 0 }
+      { src: "./assets/aistudio/Snapchat-246499060_4ca2ac64.jpg", caption: "For Sayali ✨", rotation: 90 },
+      { src: "./assets/aistudio/1796561507915_ac7856d2.png", caption: "With Your Bouquet 🌸", rotation: 0 },
+      { src: "./assets/aistudio/Snapchat-996367488_d9801568.jpg", caption: "My Favorite Smile ❤️", rotation: 270 },
+      { src: "./assets/aistudio/IMG_20261208_122132_973440d7.png", caption: "Waiting For You 🌷", rotation: 0 },
+      { src: "./assets/aistudio/Screenshot_2026-12-11-17-27-33-350_com.snapchat.android_9a307c8a.jpg", caption: "Always Yours 💐", rotation: 0 }
     ];
 
     // =========================================================================
@@ -1215,7 +1215,7 @@
       ];
       const currentBgColor = bgColors[0].clone();
       scene.background = currentBgColor;
-      scene.fog = new THREE.FogExp2(currentBgColor.getHex(), 0.042);
+      scene.fog = new THREE.FogExp2(currentBgColor.getHex(), 0.022);
 
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
@@ -1224,7 +1224,7 @@
       roomEnv.dispose();
       pmremGenerator.dispose();
 
-      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 60);
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 90);
       const BASE_CAM_POS = new THREE.Vector3(0.12, 1.92, 5.45);
       const BASE_TARGET = new THREE.Vector3(0, 1.38, 0);
       camera.position.copy(BASE_CAM_POS);
@@ -1261,8 +1261,9 @@
       controls.enableDamping = !isSoftwareGl;
       controls.dampingFactor = 0.06;
       controls.enablePan = false;
-      controls.minDistance = 2.4;
-      controls.maxDistance = 8.4;
+      controls.minDistance = 1.8;
+      controls.maxDistance = 22.0;
+      controls.zoomSpeed = 1.15;
       controls.minPolarAngle = Math.PI * 0.16;
       controls.maxPolarAngle = Math.PI * 0.62;
       controls.rotateSpeed = 0.78;
@@ -1307,6 +1308,27 @@
       const heartGlowLight = new THREE.PointLight(0xffc9a8, 0.9, 6, 1.8);
       heartGlowLight.position.set(0, 1.45, 0.25);
       scene.add(heartGlowLight);
+
+      // #8 Candlelight Warmth Mood Shift Lights + Pedestal Candle Embers
+      const candleLightLeft = new THREE.PointLight(0xffcf9e, 0.55, 7.5, 1.6);
+      candleLightLeft.position.set(-1.95, 0.12, 1.55);
+      scene.add(candleLightLeft);
+
+      const candleLightRight = new THREE.PointLight(0xffcf9e, 0.55, 7.5, 1.6);
+      candleLightRight.position.set(1.95, 0.12, 1.55);
+      scene.add(candleLightRight);
+
+      const candleBaseLight = new THREE.PointLight(0xffc694, 0.45, 5.5, 1.8);
+      candleBaseLight.position.set(0, -0.32, 1.65);
+      scene.add(candleBaseLight);
+
+      const CANDLE_MOOD_COLORS = [
+        new THREE.Color(0xffdcb8), // Bouquet 1: Soft ivory-peach warmth
+        new THREE.Color(0xffbfa2), // Bouquet 2: Rose-gold amber glow
+        new THREE.Color(0xff9254)  // Bouquet 3: Deep romantic candlelight
+      ];
+      const CANDLE_MOOD_INTENSITY = [0.58, 0.95, 1.58];
+      const currentCandleColor = CANDLE_MOOD_COLORS[0].clone();
 
       // =======================================================================
       // PROCEDURAL TEXTURES (ZERO 404s)
@@ -1479,11 +1501,72 @@
         return new THREE.CanvasTexture(c);
       }
 
+      function makeHeartGlowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        g.addColorStop(0, 'rgba(255, 226, 232, 0.95)');
+        g.addColorStop(0.45, 'rgba(255, 175, 200, 0.42)');
+        g.addColorStop(1, 'rgba(255, 140, 180, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+
+        ctx.save();
+        ctx.translate(32, 34);
+        ctx.scale(1.15, 1.15);
+        ctx.beginPath();
+        ctx.moveTo(0, 12);
+        ctx.bezierCurveTo(-18, 0, -18, -16, -8, -16);
+        ctx.bezierCurveTo(-2, -16, 0, -10, 0, -8);
+        ctx.bezierCurveTo(0, -10, 2, -16, 8, -16);
+        ctx.bezierCurveTo(18, -16, 18, 0, 0, 12);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 240, 245, 0.96)';
+        ctx.fill();
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makePedestalNameTexture() {
+        const c = document.createElement('canvas');
+        c.width = 2048; c.height = 224;
+        const ctx = c.getContext('2d');
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.repeat.set(3, 1);
+        tex.anisotropy = maxAniso;
+
+        const paint = () => {
+          ctx.clearRect(0, 0, c.width, c.height);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '600 108px "Dancing Script", "Cormorant Garamond", Georgia, serif';
+          ctx.shadowColor = 'rgba(244, 198, 108, 0.85)';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = '#fbe3a8';
+          ctx.fillText('♥   Sayali   ♥   Always Yours   ', c.width / 2, c.height / 2);
+          tex.needsUpdate = true;
+        };
+
+        paint();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(paint);
+        }
+        return tex;
+      }
+
       const kraftTex = makeKraftTexture();
       const velvetTex = makeVelvetTexture();
       const marbleTex = makeMarbleTexture();
       const glowTex = makeSoftGlowTexture();
+      const heartGlowTex = makeHeartGlowTexture();
       const contactShadowTex = makeContactShadowTexture();
+      const pedestalNameTex = makePedestalNameTexture();
 
       // =======================================================================
       // 3D CLOSED LOVE LETTER / ENVELOPE BUILDER (TUCKED INSIDE EACH BOUQUET)
@@ -1785,7 +1868,7 @@
           const x = pos.getX(i);
           const y = pos.getY(i);
           const z = pos.getZ(i);
-          const t = (y + height * 0.5) / height;
+          const t = Math.max(0, Math.min(1, (y + height * 0.5) / height));
           const angle = Math.atan2(z, x);
           const wave = Math.sin(angle * 3 + 0.6) * 0.08 + Math.cos(angle * 2) * 0.06;
           const frontDip = -Math.max(0, Math.sin(angle)) * 0.24;
@@ -1794,7 +1877,9 @@
           pos.setZ(i, z * radialBoost);
           pos.setY(i, y + Math.pow(t, 2.1) * (wave * 1.4 + frontDip));
         }
+        pos.needsUpdate = true;
         geo.computeVertexNormals();
+        geo.computeBoundingSphere();
         return geo;
       }
 
@@ -1891,6 +1976,52 @@
       shadowPlane.rotation.x = -Math.PI / 2;
       shadowPlane.position.y = -0.32;
       pedestalGroup.add(shadowPlane);
+
+      // #9 Floating Handwritten "Sayali" Name Watermark Arc Around Pedestal Base
+      const nameRingMat = new THREE.MeshBasicMaterial({
+        map: pedestalNameTex,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const nameRingGeo = new THREE.CylinderGeometry(1.56, 1.56, 0.36, 64, 1, true);
+      const nameRingMesh = new THREE.Mesh(nameRingGeo, nameRingMat);
+      nameRingMesh.position.y = -0.34;
+      pedestalGroup.add(nameRingMesh);
+
+      const haloFloorRingMat = new THREE.MeshBasicMaterial({
+        color: 0xe8c474,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const haloFloorRing = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.54, 72), haloFloorRingMat);
+      haloFloorRing.rotation.x = -Math.PI / 2;
+      haloFloorRing.position.y = -0.50;
+      pedestalGroup.add(haloFloorRing);
+
+      // #8 Subtle Candlelight Embers Flanking Pedestal
+      const candleOrbMat = new THREE.PointsMaterial({
+        map: glowTex,
+        color: 0xffb878,
+        size: 0.36,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const candleOrbGeo = new THREE.BufferGeometry();
+      candleOrbGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        -1.55, -0.18, 0.78,
+         1.55, -0.18, 0.78
+      ]), 3));
+      const candleOrbs = new THREE.Points(candleOrbGeo, candleOrbMat);
+      pedestalGroup.add(candleOrbs);
+
       scene.add(pedestalGroup);
 
       // =======================================================================
@@ -2883,6 +3014,12 @@
               renderZoomedPhoto();
             }
           };
+          img.onerror = () => {
+            if (!img.dataset.triedPublic && entry.src.startsWith('./assets/')) {
+              img.dataset.triedPublic = '1';
+              img.src = './public/' + entry.src.slice(2);
+            }
+          };
           img.src = entry.src;
           loadedImageCache.set(entry.src, img);
         }
@@ -2952,6 +3089,225 @@
         depthWrite: false
       });
       scene.add(new THREE.Points(dustGeo, dustMat));
+
+      // =======================================================================
+      // #1 STARRY HEART-CONSTELLATION NIGHT SKY
+      // =======================================================================
+      const skyGroup = new THREE.Group();
+      scene.add(skyGroup);
+
+      const STAR_COUNT = 220;
+      const starPos = new Float32Array(STAR_COUNT * 3);
+      const starColors = new Float32Array(STAR_COUNT * 3);
+      const starPalette = [new THREE.Color(0xfff5e4), new THREE.Color(0xffd6e6), new THREE.Color(0xf6d58e)];
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random() * 0.85 + 0.08); // Upper dome & horizon
+        const r = 17 + Math.random() * 18;
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.cos(phi) - 1.5;
+        starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        const col = starPalette[i % starPalette.length];
+        starColors[i * 3] = col.r;
+        starColors[i * 3 + 1] = col.g;
+        starColors[i * 3 + 2] = col.b;
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+      const starMat = new THREE.PointsMaterial({
+        map: glowTex,
+        size: 0.34,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const starFieldPoints = new THREE.Points(starGeo, starMat);
+      skyGroup.add(starFieldPoints);
+
+      // Glowing Heart Constellation behind the bouquet
+      const HEART_NODE_COUNT = 24;
+      const heartConstPts = [];
+      const heartNodeArr = new Float32Array(HEART_NODE_COUNT * 3);
+      for (let i = 0; i < HEART_NODE_COUNT; i++) {
+        const a = (i / HEART_NODE_COUNT) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(a), 3) * 0.22;
+        const hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 0.22 + 3.2;
+        const hz = -10.5;
+        heartConstPts.push(new THREE.Vector3(hx, hy, hz));
+        heartNodeArr[i * 3] = hx;
+        heartNodeArr[i * 3 + 1] = hy;
+        heartNodeArr[i * 3 + 2] = hz;
+      }
+      const heartLineGeo = new THREE.BufferGeometry().setFromPoints(heartConstPts);
+      const heartLineMat = new THREE.LineBasicMaterial({
+        color: 0xf4cf84,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const heartConstLine = new THREE.LineLoop(heartLineGeo, heartLineMat);
+      skyGroup.add(heartConstLine);
+
+      const heartStarGeo = new THREE.BufferGeometry();
+      heartStarGeo.setAttribute('position', new THREE.BufferAttribute(heartNodeArr, 3));
+      const heartStarMat = new THREE.PointsMaterial({
+        map: glowTex,
+        color: 0xffe4a8,
+        size: 0.42,
+        transparent: true,
+        opacity: 0.52,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const heartConstNodes = new THREE.Points(heartStarGeo, heartStarMat);
+      skyGroup.add(heartConstNodes);
+
+      // =======================================================================
+      // #4 GOLDEN FIREFLIES, HEART BOKEH & INTERACTIVE POINTER SPARKLE TRAIL
+      // =======================================================================
+      const FIREFLY_COUNT = 34;
+      const fireflyPos = new Float32Array(FIREFLY_COUNT * 3);
+      const fireflySeeds = [];
+      for (let i = 0; i < FIREFLY_COUNT; i++) {
+        fireflySeeds.push({
+          angle: Math.random() * Math.PI * 2,
+          rad: 1.35 + Math.random() * 1.9,
+          y: 0.35 + Math.random() * 2.55,
+          speed: 0.22 + Math.random() * 0.34,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      const fireflyGeo = new THREE.BufferGeometry();
+      fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+      const fireflyMat = new THREE.PointsMaterial({
+        map: glowTex,
+        color: 0xffd778,
+        size: 0.22,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const fireflyPoints = new THREE.Points(fireflyGeo, fireflyMat);
+      scene.add(fireflyPoints);
+
+      const HEART_BOKEH_COUNT = 20;
+      const heartBokehPos = new Float32Array(HEART_BOKEH_COUNT * 3);
+      const heartBokehSeeds = [];
+      for (let i = 0; i < HEART_BOKEH_COUNT; i++) {
+        heartBokehSeeds.push({
+          angle: (i / HEART_BOKEH_COUNT) * Math.PI * 2,
+          rad: 1.55 + Math.random() * 1.5,
+          y: 0.4 + Math.random() * 2.4,
+          speed: 0.16 + Math.random() * 0.22,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      const heartBokehGeo = new THREE.BufferGeometry();
+      heartBokehGeo.setAttribute('position', new THREE.BufferAttribute(heartBokehPos, 3));
+      const heartBokehMat = new THREE.PointsMaterial({
+        map: heartGlowTex,
+        color: 0xffb3c8,
+        size: 0.24,
+        transparent: true,
+        opacity: 0.68,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const heartBokehPoints = new THREE.Points(heartBokehGeo, heartBokehMat);
+      scene.add(heartBokehPoints);
+
+      // Interactive pointer heart-sparkle trail pool
+      const TRAIL_COUNT = 48;
+      const trailPos = new Float32Array(TRAIL_COUNT * 3);
+      const trailParticles = [];
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        trailPos[i * 3 + 1] = -999;
+        trailParticles.push({ life: 0, maxLife: 0.85, vx: 0, vy: 0, vz: 0 });
+      }
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+      const trailMat = new THREE.PointsMaterial({
+        map: heartGlowTex,
+        color: 0xffd2a8,
+        size: 0.26,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const trailPoints = new THREE.Points(trailGeo, trailMat);
+      trailPoints.frustumCulled = false;
+      scene.add(trailPoints);
+
+      let trailHead = 0;
+      const _trailRayVec = new THREE.Vector3();
+      function spawnHeartSparkle(clientX, clientY, burst = 1) {
+        if (prefersReducedMotion) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+        _trailRayVec.set(nx, ny, 0.5).unproject(camera);
+        const dir = _trailRayVec.sub(camera.position).normalize();
+        const dist = Math.max(2.2, camera.position.distanceTo(BASE_TARGET) * 0.68);
+        const origin = camera.position.clone().addScaledVector(dir, dist);
+
+        for (let b = 0; b < burst; b++) {
+          const idx = trailHead;
+          trailHead = (trailHead + 1) % TRAIL_COUNT;
+          trailPos[idx * 3] = origin.x + (Math.random() - 0.5) * 0.22;
+          trailPos[idx * 3 + 1] = origin.y + (Math.random() - 0.5) * 0.22;
+          trailPos[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.22;
+          trailParticles[idx].life = 0.85;
+          trailParticles[idx].vx = (Math.random() - 0.5) * 0.35;
+          trailParticles[idx].vy = 0.35 + Math.random() * 0.45;
+          trailParticles[idx].vz = (Math.random() - 0.5) * 0.25;
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+      }
+
+      // =======================================================================
+      // #10 FINAL KEEPSAKE COLLAGE HEART HALO (FOR BOUQUET 3 REVEAL)
+      // =======================================================================
+      const collageHeartPts = [];
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(a), 3) * 0.145;
+        const hy = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 0.145 + 1.48;
+        collageHeartPts.push(new THREE.Vector3(hx, hy, 0.08));
+      }
+      const collageHeartGeo = new THREE.BufferGeometry().setFromPoints(collageHeartPts);
+      const collageHeartMat = new THREE.LineBasicMaterial({
+        color: 0xf4cf80,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const collageHeartHaloLine = new THREE.LineLoop(collageHeartGeo, collageHeartMat);
+      scene.add(collageHeartHaloLine);
+
+      let keepsakeCollageUnlocked = false;
+      let heartHaloMix = 0;
+
+      const DESKTOP_HEART_HALO = [
+        { pos: new THREE.Vector3(-1.32, 2.72, -0.05), scale: 0.78 },
+        { pos: new THREE.Vector3(1.32, 2.72, -0.05), scale: 0.78 },
+        { pos: new THREE.Vector3(2.24, 1.56, 0.18), scale: 0.78 },
+        { pos: new THREE.Vector3(0.0, -0.10, 1.24), scale: 0.62 },
+        { pos: new THREE.Vector3(-2.24, 1.56, 0.18), scale: 0.78 }
+      ];
+      const MOBILE_HEART_HALO = [
+        { pos: new THREE.Vector3(-0.82, 2.82, -0.05), scale: 0.54 },
+        { pos: new THREE.Vector3(0.82, 2.82, -0.05), scale: 0.54 },
+        { pos: new THREE.Vector3(1.24, 1.66, 0.16), scale: 0.54 },
+        { pos: new THREE.Vector3(0.0, -0.12, 1.05), scale: 0.45 },
+        { pos: new THREE.Vector3(-1.24, 1.66, 0.16), scale: 0.54 }
+      ];
 
       // =======================================================================
       // 3D LETTER INTERACTION, RAYCASTING & NESTED TRANSITIONS
@@ -3062,6 +3418,10 @@
         audio.playLetterOpen();
         envelopeCalloutEl.classList.add('is-hidden');
 
+        if (currentStage === 2) {
+          keepsakeCollageUnlocked = true;
+        }
+
         buildOpenedLetterCard(currentStage, {
           onAdvance: () => {
             if (currentStage < 2) {
@@ -3097,6 +3457,9 @@
       function startTransition(nextStage) {
         if (isTransitioning) return;
         foldCurrentLetter();
+        if (nextStage === 0) {
+          keepsakeCollageUnlocked = false;
+        }
         isTransitioning = true;
         transitionClock = 0;
         transitionFrom = currentStage;
@@ -3167,6 +3530,7 @@
       renderer.domElement.addEventListener('pointerdown', (e) => {
         downX = e.clientX;
         downY = e.clientY;
+        spawnHeartSparkle(e.clientX, e.clientY, 5);
       });
 
       renderer.domElement.addEventListener('pointerup', (e) => {
@@ -3186,13 +3550,18 @@
       });
 
       let lastHoverCheck = 0;
+      let lastTrailSpawn = 0;
       renderer.domElement.addEventListener('pointermove', (e) => {
+        const now = performance.now();
+        if (now - lastTrailSpawn > 48 && !letterOpen && !photoViewerOpen) {
+          lastTrailSpawn = now;
+          spawnHeartSparkle(e.clientX, e.clientY, 1);
+        }
         if (isTransitioning || letterOpen || photoViewerOpen) {
           isHovered = false;
           renderer.domElement.style.cursor = 'default';
           return;
         }
-        const now = performance.now();
         if (now - lastHoverCheck < 50) return;
         lastHoverCheck = now;
         isHovered = hitTestActiveEnvelope(e.clientX, e.clientY);
@@ -3256,13 +3625,91 @@
 
       const _camEnterTarget = new THREE.Vector3(0.06, 1.48, 0.72);
       const _projVec = new THREE.Vector3();
+      const _orbitTmpPos = new THREE.Vector3();
 
       function tick() {
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.getElapsedTime();
+        const activeMoodIdx = isTransitioning ? transitionTo : currentStage;
 
-        currentBgColor.lerp(bgColors[isTransitioning ? transitionTo : currentStage], 1 - Math.exp(-3.2 * dt));
+        currentBgColor.lerp(bgColors[activeMoodIdx], 1 - Math.exp(-3.2 * dt));
         scene.fog.color.copy(currentBgColor);
+
+        // #8 Candlelight Warmth Mood Shift (organic flicker growing warmer/richer to Bouquet 3)
+        currentCandleColor.lerp(CANDLE_MOOD_COLORS[activeMoodIdx], 1 - Math.exp(-2.8 * dt));
+        const flickerA = 1 + Math.sin(elapsed * 7.2) * 0.09 + Math.sin(elapsed * 13.4) * 0.05;
+        const flickerB = 1 + Math.cos(elapsed * 6.4 + 1.1) * 0.09 + Math.sin(elapsed * 11.7) * 0.05;
+        const baseCandleInt = CANDLE_MOOD_INTENSITY[activeMoodIdx];
+        candleLightLeft.color.copy(currentCandleColor);
+        candleLightRight.color.copy(currentCandleColor);
+        candleBaseLight.color.copy(currentCandleColor);
+        candleLightLeft.intensity = baseCandleInt * flickerA;
+        candleLightRight.intensity = baseCandleInt * flickerB;
+        candleBaseLight.intensity = baseCandleInt * 0.65 * ((flickerA + flickerB) * 0.5);
+        candleOrbMat.color.copy(currentCandleColor);
+        candleOrbMat.opacity = 0.45 + 0.35 * (activeMoodIdx / 2) * flickerA;
+
+        // #9 Pedestal "Sayali" Handwritten Watermark slow shimmer rotation
+        if (!prefersReducedMotion) {
+          nameRingMesh.rotation.y = elapsed * 0.16;
+        }
+        nameRingMat.opacity = 0.62 + Math.sin(elapsed * 1.4) * 0.16;
+
+        // #1 Starry Heart-Constellation Night Sky twinkle
+        if (!prefersReducedMotion) {
+          skyGroup.rotation.y = elapsed * 0.012;
+        }
+        starMat.opacity = 0.66 + Math.sin(elapsed * 1.2) * 0.14;
+        const targetConstOp = activeMoodIdx === 2 ? 0.52 : 0.18;
+        heartLineMat.opacity = THREE.MathUtils.damp(heartLineMat.opacity, targetConstOp, 2.5, dt);
+        heartStarMat.opacity = 0.42 + heartLineMat.opacity * 0.8 + Math.sin(elapsed * 2.1) * 0.12;
+
+        // #4 Orbiting Golden Fireflies & Heart Bokeh
+        const ffPos = fireflyGeo.attributes.position;
+        for (let i = 0; i < FIREFLY_COUNT; i++) {
+          const s = fireflySeeds[i];
+          const a = s.angle + elapsed * s.speed;
+          ffPos.setXYZ(
+            i,
+            Math.cos(a) * s.rad,
+            s.y + Math.sin(elapsed * 1.6 + s.phase) * 0.25,
+            Math.sin(a) * s.rad
+          );
+        }
+        ffPos.needsUpdate = true;
+
+        const hbPos = heartBokehGeo.attributes.position;
+        for (let i = 0; i < HEART_BOKEH_COUNT; i++) {
+          const s = heartBokehSeeds[i];
+          const a = s.angle - elapsed * s.speed;
+          hbPos.setXYZ(
+            i,
+            Math.cos(a) * s.rad,
+            s.y + Math.cos(elapsed * 1.3 + s.phase) * 0.22,
+            Math.sin(a) * s.rad
+          );
+        }
+        hbPos.needsUpdate = true;
+
+        // Update Interactive Heart-Sparkle Pointer Trail
+        let trailMoved = false;
+        for (let i = 0; i < TRAIL_COUNT; i++) {
+          const p = trailParticles[i];
+          if (p.life > 0) {
+            p.life -= dt;
+            if (p.life <= 0) {
+              trailPos[i * 3 + 1] = -999;
+            } else {
+              trailPos[i * 3] += p.vx * dt;
+              trailPos[i * 3 + 1] += p.vy * dt;
+              trailPos[i * 3 + 2] += p.vz * dt;
+            }
+            trailMoved = true;
+          }
+        }
+        if (trailMoved) {
+          trailGeo.attributes.position.needsUpdate = true;
+        }
 
         // Gentle front-facing sway so the tucked 3D love letter stays gracefully presented
         if (!prefersReducedMotion) {
@@ -3271,26 +3718,39 @@
           bouquetContainer.position.y = Math.sin(elapsed * 1.25) * 0.025;
         }
 
-        // All 5 Floating 3D Polaroid Photos revolving in a circular path around the bouquet
+        // #10 Keepsake Heart-Halo Collage Blend + Circular Orbit for all 5 Polaroids
+        const wantHeartHalo = currentStage === 2 && keepsakeCollageUnlocked;
+        heartHaloMix = THREE.MathUtils.damp(heartHaloMix, wantHeartHalo ? 1 : 0, 2.8, dt);
+        collageHeartMat.opacity = heartHaloMix * (0.48 + Math.sin(elapsed * 1.8) * 0.14);
+        const haloSlots = (window.innerWidth / window.innerHeight) >= 1.1 ? DESKTOP_HEART_HALO : MOBILE_HEART_HALO;
+
         photoPresents.forEach((present, idx) => {
           const d = present.userData;
           const orbitSpeed = prefersReducedMotion ? 0 : 0.28;
           const angle = (idx / PRESENT_PHOTOS.length) * Math.PI * 2 + elapsed * orbitSpeed;
           const bobY = prefersReducedMotion ? 0 : Math.sin(elapsed * 1.45 + d.phase) * 0.06;
 
-          present.position.set(
+          _orbitTmpPos.set(
             Math.cos(angle) * orbitRadiusX,
             1.56 + Math.sin(angle * 2) * 0.22 + bobY,
             Math.sin(angle) * orbitRadiusZ
           );
-          present.scale.setScalar(photoBaseScale);
 
-          // Gently turn each orbiting Polaroid toward the camera so all 5 photos stay clear & clickable
+          const haloCfg = haloSlots[idx];
+          present.position.lerpVectors(_orbitTmpPos, haloCfg.pos, heartHaloMix);
+          if (heartHaloMix > 0.05 && !prefersReducedMotion) {
+            present.position.y += Math.sin(elapsed * 1.6 + d.phase) * 0.035 * heartHaloMix;
+          }
+
+          const targetScale = THREE.MathUtils.lerp(photoBaseScale, haloCfg.scale, heartHaloMix);
+          present.scale.setScalar(targetScale);
+
+          // Gently turn each Polaroid toward the camera so all 5 photos stay clear & clickable
           const faceAngle = Math.atan2(camera.position.x - present.position.x, camera.position.z - present.position.z);
           present.rotation.set(
-            -0.04,
-            faceAngle * 0.72,
-            prefersReducedMotion ? 0 : Math.sin(elapsed * 1.1 + d.phase) * 0.03
+            THREE.MathUtils.lerp(-0.04, idx === 3 ? -0.18 : -0.02, heartHaloMix),
+            faceAngle * (0.72 + heartHaloMix * 0.22),
+            prefersReducedMotion ? 0 : Math.sin(elapsed * 1.1 + d.phase) * (0.03 * (1 - heartHaloMix * 0.5))
           );
         });
 
@@ -3382,7 +3842,7 @@
             inner.rotation.y = (1 - sCurve) * -0.8;
 
             if (t < 0.45) {
-              const k = 1 - Math.pow(1 - t / 0.45, 2.2);
+              const k = 1 - Math.pow(Math.max(0, 1 - t / 0.45), 2.2);
               camera.position.lerpVectors(startCamPos, _camEnterTarget, k);
               controls.target.lerpVectors(startTarget, BASE_TARGET, k);
             } else {
